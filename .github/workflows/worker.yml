@@ -17,6 +17,26 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 50
     steps:
+      - name: Check secrets
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          DATABASE_URL_AS_VARIABLE: ${{ vars.DATABASE_URL }}
+          GEMINI_API_KEY_AS_VARIABLE: ${{ vars.GEMINI_API_KEY }}
+        run: |
+          missing=0
+          for name in DATABASE_URL GEMINI_API_KEY; do
+            if [ -z "${!name}" ]; then
+              missing=1
+              echo "::error::Repository secret $name is missing. Add it under Settings → Secrets and variables → Actions → Secrets tab → 'New repository secret'."
+              as_var="${name}_AS_VARIABLE"
+              if [ -n "${!as_var}" ]; then
+                echo "::error::$name was found on the Variables tab. Secrets must go on the Secrets tab (variables are not hidden in logs). Add it as a secret, then delete the variable."
+              fi
+            fi
+          done
+          if [ "$missing" = 1 ]; then exit 1; fi
+          echo "Secrets found."
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
