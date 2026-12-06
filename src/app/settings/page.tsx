@@ -1,6 +1,8 @@
 "use client";
 
-import { AlertTriangle, ExternalLink, Save } from "lucide-react";
+import { AlertTriangle, ExternalLink, GraduationCap, Save } from "lucide-react";
+import Link from "next/link";
+import { majorById } from "@/lib/catalog";
 import { useEffect, useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
 import { Button, Card, cx, Field, Input, PageHeader, Select, TagInput, Toggle } from "@/components/ui";
@@ -25,7 +27,7 @@ export default function SettingsPage() {
     send<Providers>("/api/llm", "POST", { action: "providers" }).then(setProviders).catch(() => {});
   }, []);
 
-  if (!data || !providers) return <div className="text-sm text-zinc-500">Loading…</div>;
+  if (!data || !providers) return <div className="text-sm text-violet-900/60">Loading…</div>;
   const s = data;
   const up = (fn: (s: Settings) => void) => {
     setData((d) => {
@@ -100,6 +102,25 @@ export default function SettingsPage() {
         }
       />
       <div className="space-y-6">
+        <Card
+          title={<span className="flex items-center gap-2"><GraduationCap className="size-4 text-fuchsia-600" /> Career focus</span>}
+          actions={<Link href="/onboarding"><Button size="sm" variant="secondary">Change</Button></Link>}
+        >
+          {(() => {
+            const m = majorById(s.career.major);
+            return (
+              <div className="flex flex-wrap items-center gap-2 text-sm">
+                <span className="text-2xl">{m?.emoji}</span>
+                <span className="font-semibold text-violet-950">{m?.id === "other" ? s.career.customMajor : m?.label}</span>
+                <span className="text-violet-900/50">applying to</span>
+                {s.career.tracks.map((t) => (
+                  <span key={t} className="rounded-full bg-fuchsia-50 px-2.5 py-0.5 text-xs font-semibold text-fuchsia-700">{m?.tracks.find((x) => x.id === t)?.label ?? t}</span>
+                ))}
+              </div>
+            );
+          })()}
+        </Card>
+
         <Card title="AI provider" description="Used to read your resume, tailor it, score keywords and answer form questions. Gemini's free tier is plenty for this.">
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Provider">
@@ -121,7 +142,7 @@ export default function SettingsPage() {
               label="API key"
               hint={
                 prov.keyUrl && (
-                  <a href={prov.keyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-indigo-600 hover:underline">
+                  <a href={prov.keyUrl} target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-fuchsia-700 hover:underline">
                     Get a key <ExternalLink className="size-3" />
                   </a>
                 )
@@ -129,7 +150,7 @@ export default function SettingsPage() {
             >
               <Input type="password" value={s.llm.apiKey} onChange={(e) => up((x) => (x.llm.apiKey = e.target.value))} placeholder={s.llm.provider === "ollama" ? "not needed" : "paste key"} autoComplete="off" />
             </Field>
-            <Field label="Model" hint={<button className="text-indigo-600 hover:underline" onClick={loadModels} disabled={busy === "models"}>{busy === "models" ? "Loading…" : "Load available models"}</button>}>
+            <Field label="Model" hint={<button className="text-fuchsia-700 hover:underline" onClick={loadModels} disabled={busy === "models"}>{busy === "models" ? "Loading…" : "Load available models"}</button>}>
               <Input list="models" value={s.llm.model} onChange={(e) => up((x) => (x.llm.model = e.target.value))} />
               <datalist id="models">{models.map((m) => <option key={m} value={m} />)}</datalist>
             </Field>
@@ -141,7 +162,7 @@ export default function SettingsPage() {
           </div>
           <div className="mt-4 flex items-center gap-3">
             <Button variant="secondary" onClick={testLlm} loading={busy === "llm"}>Test connection</Button>
-            {prov.free && <span className="text-xs text-zinc-500">Free tiers may use prompts (including your resume) to improve their models.</span>}
+            {prov.free && <span className="text-xs text-violet-900/60">Free tiers may use prompts (including your resume) to improve their models.</span>}
           </div>
         </Card>
 
@@ -161,7 +182,7 @@ export default function SettingsPage() {
                     <button
                       key={t}
                       onClick={() => up((x) => (x.search.jobTypes = on ? x.search.jobTypes.filter((y) => y !== t) : [...x.search.jobTypes, t]))}
-                      className={cx("rounded-lg border px-3 py-1.5 text-[13px]", on ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-zinc-200 text-zinc-600")}
+                      className={cx("rounded-lg border px-3 py-1.5 text-[13px]", on ? "border-fuchsia-300 bg-fuchsia-50 text-fuchsia-700" : "border-violet-100 text-violet-900/70")}
                     >
                       {{ intern: "Internships / co-op", new_grad: "New grad / entry level", any: "Any level" }[t]}
                     </button>
@@ -177,7 +198,7 @@ export default function SettingsPage() {
                     <button
                       key={t}
                       onClick={() => up((x) => (x.search.countries = on ? x.search.countries.filter((y) => y !== t) : [...x.search.countries, t]))}
-                      className={cx("rounded-lg border px-3 py-1.5 text-[13px]", on ? "border-indigo-300 bg-indigo-50 text-indigo-700" : "border-zinc-200 text-zinc-600")}
+                      className={cx("rounded-lg border px-3 py-1.5 text-[13px]", on ? "border-fuchsia-300 bg-fuchsia-50 text-fuchsia-700" : "border-violet-100 text-violet-900/70")}
                     >
                       {t === "US" ? "United States" : t}
                     </button>
@@ -199,12 +220,24 @@ export default function SettingsPage() {
               />
             </Field>
           </div>
-          <div className="mt-5 grid gap-4 border-t border-zinc-100 pt-5 md:grid-cols-3">
+          <div className="mt-5 grid gap-4 border-t border-violet-50 pt-5 md:grid-cols-3">
             <Toggle checked={s.search.sources.simplifyInternships} onChange={(v) => up((x) => (x.search.sources.simplifyInternships = v))} label="SimplifyJobs internships" description="Community list, updated daily" />
             <Toggle checked={s.search.sources.simplifyNewGrad} onChange={(v) => up((x) => (x.search.sources.simplifyNewGrad = v))} label="SimplifyJobs new grad" description="Community list, updated daily" />
             <Toggle checked={s.search.sources.companyBoards} onChange={(v) => up((x) => (x.search.sources.companyBoards = v))} label="Company job boards" description="Greenhouse, Lever, Ashby, Workday" />
+            <Toggle checked={s.search.sources.adzuna} onChange={(v) => up((x) => (x.search.sources.adzuna = v))} label="Adzuna (all fields)" description="Broad US/Canada search: sales, finance, marketing, health…" />
             <Toggle checked={s.search.requireNoSponsorshipIssue} onChange={(v) => up((x) => (x.search.requireNoSponsorshipIssue = v))} label="Skip “no sponsorship / citizens only”" description="Uses SimplifyJobs sponsorship tags" />
           </div>
+          {s.search.sources.adzuna && (
+            <div className="mt-5 grid gap-4 border-t border-violet-50 pt-5 md:grid-cols-3">
+              <Field label="Adzuna app ID" hint={<a href="https://developer.adzuna.com/signup" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 text-fuchsia-700 hover:underline">Get a free key <ExternalLink className="size-3" /></a>}>
+                <Input value={s.search.adzuna.appId} onChange={(e) => up((x) => (x.search.adzuna.appId = e.target.value))} />
+              </Field>
+              <Field label="Adzuna app key">
+                <Input type="password" value={s.search.adzuna.appKey} onChange={(e) => up((x) => (x.search.adzuna.appKey = e.target.value))} autoComplete="off" />
+              </Field>
+              <p className="self-end text-xs text-violet-900/55">Adzuna links go to each employer&apos;s own site, so those jobs land in Needs you with your tailored resume ready.</p>
+            </div>
+          )}
         </Card>
 
         <Card title="Resume tailoring">
@@ -215,10 +248,10 @@ export default function SettingsPage() {
                 <button
                   key={m.value}
                   onClick={() => up((x) => (x.tailoring.mode = m.value))}
-                  className={cx("rounded-xl border p-4 text-left transition-colors", s.tailoring.mode === m.value ? "border-indigo-400 bg-indigo-50/60 ring-3 ring-indigo-100" : "border-zinc-200 hover:border-zinc-300")}
+                  className={cx("rounded-xl border p-4 text-left transition-colors", s.tailoring.mode === m.value ? "border-fuchsia-400 bg-fuchsia-50/60 ring-3 ring-fuchsia-100" : "border-violet-100 hover:border-violet-200")}
                 >
                   <div className="text-sm font-semibold">{m.title}</div>
-                  <div className="mt-1 text-[13px] text-zinc-600">{m.body}</div>
+                  <div className="mt-1 text-[13px] text-violet-900/70">{m.body}</div>
                 </button>
               ))}
             </div>
@@ -245,17 +278,17 @@ export default function SettingsPage() {
 
         <Card title="Applying">
           <div className="grid gap-5 md:grid-cols-2">
-            <Toggle checked={s.apply.autoApply} onChange={(v) => up((x) => (x.apply.autoApply = v))} label="Auto-apply" description="Off = Applyer tailors your resume and puts the job in “Needs you” for you to submit." />
+            <Toggle checked={s.apply.autoApply} onChange={(v) => up((x) => (x.apply.autoApply = v))} label="Auto-apply" description="Off = Applyer tailors everything, then emails you the resume and waits for you to approve, skip or edit before it sends." />
             <Toggle checked={s.apply.dryRun} onChange={(v) => up((x) => (x.apply.dryRun = v))} label="Dry run (don't press submit)" description="Fills every form and saves a screenshot. Use it to check things before going live." />
             <Toggle checked={!s.apply.headless} onChange={(v) => up((x) => (x.apply.headless = !v))} label="Show the browser while applying" description="Watch it work, or sign in to sites (e.g. Workday) once." />
-            <Field label="Cover letters">
+            <Field label="Cover letters" hint={<Link href="/resume" className="text-fuchsia-700 hover:underline">Base letter & tailoring style are on the Resume page</Link>}>
               <Select
                 value={s.apply.coverLetter}
                 onChange={(e) => up((x) => (x.apply.coverLetter = e.target.value as Settings["apply"]["coverLetter"]))}
                 options={[
-                  { value: "when_required", label: "Write one only when required" },
-                  { value: "always", label: "Always attach one when possible" },
-                  { value: "never", label: "Never" },
+                  { value: "never", label: "Never (off)" },
+                  { value: "when_required", label: "Only when the form requires one" },
+                  { value: "always", label: "Always, when the form has a spot" },
                 ]}
               />
             </Field>

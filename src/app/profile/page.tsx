@@ -21,7 +21,7 @@ export default function ProfilePage() {
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
 
-  if (!data) return <div className="text-sm text-zinc-500">Loading…</div>;
+  if (!data) return <div className="text-sm text-violet-900/60">Loading…</div>;
   const p = data;
   const up = (fn: (p: Profile) => void) => {
     setData((d) => {
@@ -89,7 +89,7 @@ export default function ProfilePage() {
         </Card>
 
         <Card title="Education" description="Used for school / degree / graduation date questions." actions={<Button size="sm" variant="ghost" onClick={() => up((x) => x.education.push({ school: "", degree: "", field: "" }))}><Plus className="size-3.5" /> Add</Button>}>
-          {!p.education.length && <p className="text-[13px] text-zinc-500">Filled automatically when you import your resume.</p>}
+          {!p.education.length && <p className="text-[13px] text-violet-900/60">Filled automatically when you import your resume.</p>}
           <div className="space-y-4">
             {p.education.map((e, i) => (
               <div key={i} className="grid gap-3 md:grid-cols-[2fr_1.5fr_1.5fr_0.7fr_1fr_1fr_auto]">
@@ -142,7 +142,7 @@ export default function ProfilePage() {
           <div className="max-w-sm">
             {text("Account password", p.accountPassword, (x, v) => (x.accountPassword = v), { type: "password", autoComplete: "new-password" })}
           </div>
-          <p className="mt-2 text-xs text-zinc-500">Stored only on this computer (data/applyer.db). Use a password you don&apos;t use anywhere important.</p>
+          <p className="mt-2 text-xs text-violet-900/60">Stored only on this computer (data/applyer.db). Use a password you don&apos;t use anywhere important.</p>
         </Card>
 
         <Card
@@ -150,7 +150,7 @@ export default function ProfilePage() {
           description="Reusable answers to custom questions. Answers the AI writes during applications are saved here (marked AI) so you can review or correct them."
           actions={<Button size="sm" variant="ghost" onClick={() => up((x) => x.answers.unshift({ question: "", answer: "" }))}><Plus className="size-3.5" /> Add</Button>}
         >
-          {!p.answers.length && <p className="text-[13px] text-zinc-500">Empty for now. It fills up as Applyer meets new questions.</p>}
+          {!p.answers.length && <p className="text-[13px] text-violet-900/60">Empty for now. It fills up as Applyer meets new questions.</p>}
           <div className="space-y-3">
             {p.answers.map((a, i) => (
               <div key={i} className="grid gap-3 md:grid-cols-[1fr_1.4fr_auto]">

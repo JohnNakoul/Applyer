@@ -20,14 +20,30 @@ export async function GET() {
     jobs: { total: n("SELECT COUNT(*) AS n FROM jobs"), matched: n("SELECT COUNT(*) AS n FROM jobs WHERE status = 'matched'") },
     pendingCommands: n("SELECT COUNT(*) AS n FROM commands WHERE status IN ('pending','running')"),
     unread: n("SELECT COUNT(*) AS n FROM notifications WHERE read = 0"),
+    streak: streak(),
+    needsYou: n("SELECT COUNT(*) AS n FROM applications WHERE status IN ('awaiting_confirmation','awaiting_review','manual_required','ready_manual')"),
     logs: all("SELECT level, message, created_at FROM logs ORDER BY id DESC LIMIT 40"),
+    career: s.career,
     setup: {
+      onboarded: s.career.onboarded,
       llm: !!s.llm.apiKey || s.llm.provider === "ollama",
       resume: bank.items.length > 0,
       profile: !!(p.firstName && p.lastName && p.email && p.phone),
       companies: n("SELECT COUNT(*) AS n FROM companies WHERE enabled = 1") > 0,
       email: s.notifications.emailEnabled && !!s.notifications.gmailAppPassword,
     },
+    goal: Math.min(10, s.apply.maxPerDay),
     mode: { autoApply: s.apply.autoApply, dryRun: s.apply.dryRun, schedule: s.schedule.enabled, interval: s.schedule.intervalMinutes },
   });
+}
+
+/** Consecutive days (ending today or yesterday) with at least one submitted application. */
+function streak(): number {
+  const days = new Set(all<{ d: string }>("SELECT DISTINCT date(applied_at) AS d FROM applications WHERE status = 'applied' AND applied_at IS NOT NULL").map((r) => r.d));
+  const day = (offset: number) => new Date(Date.now() - offset * 864e5).toISOString().slice(0, 10);
+  const start = days.has(day(0)) ? 0 : days.has(day(1)) ? 1 : -1;
+  if (start < 0) return 0;
+  let n = 0;
+  while (days.has(day(start + n))) n++;
+  return n;
 }

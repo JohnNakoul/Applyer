@@ -1,6 +1,8 @@
 "use client";
 
-import { AlertTriangle, Plus, Search, Trash2 } from "lucide-react";
+import { AlertTriangle, Layers, Plus, Search, Trash2 } from "lucide-react";
+import { majorById } from "@/lib/catalog";
+import type { Settings } from "@/lib/types";
 import { useMemo, useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
 import { Badge, Button, Card, cx, Field, Input, PageHeader, Toggle } from "@/components/ui";
@@ -34,6 +36,17 @@ const ATS: Record<string, { label: string; color: "green" | "blue" | "violet" | 
 
 export default function Companies() {
   const { data, setData, reload } = useApi<Company[]>("/api/companies");
+  const { data: settings } = useApi<Settings>("/api/settings");
+  const major = settings ? majorById(settings.career.major) : undefined;
+  const addTrack = async (id: string, label: string) => {
+    try {
+      const r = await send<{ selected: number; added: number }>("/api/companies/track", "POST", { track: id });
+      toast(`${label}: ${r.selected} companies selected${r.added ? ` (${r.added} new)` : ""}`);
+      reload();
+    } catch (e) {
+      toast(String(e), "error");
+    }
+  };
   const [q, setQ] = useState("");
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: "", url: "", limitCount: "", limitWindowDays: "30" });
@@ -112,9 +125,22 @@ export default function Companies() {
         </Card>
       )}
 
+      {major && major.tracks.some((t) => !t.everything) && (
+        <div className="mb-5 flex flex-wrap items-center gap-2 rounded-2xl border border-violet-100 bg-white p-3">
+          <span className="flex items-center gap-1.5 px-1 text-[13px] font-semibold text-violet-950">
+            <Layers className="size-4 text-fuchsia-600" /> Add a whole track:
+          </span>
+          {major.tracks.filter((t) => !t.everything).map((t) => (
+            <button key={t.id} onClick={() => addTrack(t.id, t.label)} className="rounded-full border border-violet-200 px-3 py-1 text-xs font-semibold text-violet-900 transition-all hover:border-fuchsia-300 hover:bg-fuchsia-50">
+              + {t.label}
+            </button>
+          ))}
+        </div>
+      )}
+
       <div className="mb-4 flex flex-wrap items-center gap-3">
         <div className="relative w-72">
-          <Search className="absolute left-3 top-2.5 size-4 text-zinc-400" />
+          <Search className="absolute left-3 top-2.5 size-4 text-violet-900/40" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search companies" className="pl-9" />
         </div>
         <Button size="sm" variant="ghost" onClick={() => setAll(true)}>
@@ -127,13 +153,13 @@ export default function Companies() {
 
       <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
         {rows.map((c) => (
-          <div key={c.id} className={cx("rounded-xl border bg-white p-4 transition-opacity", c.enabled ? "border-zinc-200" : "border-zinc-200/60 opacity-60")}>
+          <div key={c.id} className={cx("rounded-2xl border bg-white p-4 transition-opacity", c.enabled ? "border-violet-100" : "border-violet-100/60 opacity-60")}>
             <div className="flex items-start justify-between gap-3">
               <div className="min-w-0">
                 <div className="truncate text-sm font-semibold">{c.name}</div>
                 <div className="mt-1 flex flex-wrap items-center gap-1.5">
                   <Badge color={ATS[c.ats]?.color ?? "gray"}>{ATS[c.ats]?.label ?? c.ats}</Badge>
-                  {c.matched > 0 && <span className="text-xs text-zinc-500">{c.matched} matching</span>}
+                  {c.matched > 0 && <span className="text-xs text-violet-900/60">{c.matched} matching</span>}
                   {c.applied > 0 && <span className="text-xs text-emerald-700">{c.applied} applied</span>}
                 </div>
               </div>
@@ -146,9 +172,9 @@ export default function Companies() {
                 <span className="line-clamp-2">Couldn&apos;t read job board: {c.last_error}</span>
               </div>
             )}
-            {c.ats === "custom" && <div className="mt-2 text-xs text-zinc-500">Found via SimplifyJobs lists · you apply manually (auto-apply for this site comes later)</div>}
+            {c.ats === "custom" && <div className="mt-2 text-xs text-violet-900/60">Found via SimplifyJobs lists · you apply manually (auto-apply for this site comes later)</div>}
 
-            <div className="mt-3 flex items-center gap-2 border-t border-zinc-100 pt-3 text-xs text-zinc-600">
+            <div className="mt-3 flex items-center gap-2 border-t border-violet-50 pt-3 text-xs text-violet-900/70">
               <span>Limit</span>
               <input
                 type="number"
@@ -156,7 +182,7 @@ export default function Companies() {
                 value={c.limit_count ?? ""}
                 placeholder="∞"
                 onChange={(e) => update(c, { limit_count: e.target.value ? Number(e.target.value) : null, limit_window_days: c.limit_window_days ?? 30 })}
-                className="h-7 w-12 rounded-md border border-zinc-200 px-1.5 text-center"
+                className="h-7 w-12 rounded-md border border-violet-100 px-1.5 text-center"
               />
               <span>per</span>
               <input
@@ -164,7 +190,7 @@ export default function Companies() {
                 min={1}
                 value={c.limit_window_days ?? 30}
                 onChange={(e) => update(c, { limit_window_days: Number(e.target.value) || 30 })}
-                className="h-7 w-12 rounded-md border border-zinc-200 px-1.5 text-center"
+                className="h-7 w-12 rounded-md border border-violet-100 px-1.5 text-center"
               />
               <span>days</span>
               {c.usage && (
@@ -178,13 +204,13 @@ export default function Companies() {
                   await send(`/api/companies/${c.id}`, "DELETE");
                   reload();
                 }}
-                className={cx("rounded p-1 text-zinc-400 hover:bg-red-50 hover:text-red-600", !c.usage && "ml-auto")}
+                className={cx("rounded p-1 text-violet-900/40 hover:bg-red-50 hover:text-red-600", !c.usage && "ml-auto")}
                 title="Remove company"
               >
                 <Trash2 className="size-3.5" />
               </button>
             </div>
-            <label className="mt-2 flex items-center gap-2 text-xs text-zinc-600">
+            <label className="mt-2 flex items-center gap-2 text-xs text-violet-900/70">
               <input type="checkbox" checked={!!c.require_confirmation || !!c.limit_count} disabled={!!c.limit_count} onChange={(e) => update(c, { require_confirmation: e.target.checked ? 1 : 0 })} />
               Ask me before applying{c.limit_count ? " (always on when a limit is set)" : ""}
             </label>

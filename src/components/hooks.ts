@@ -69,3 +69,21 @@ export function useToasts() {
   }, []);
   return t;
 }
+
+/** Short confetti burst for wins (sent applications, approvals). Respects reduced motion via CSS. */
+export function confetti(count = 70) {
+  if (typeof document === "undefined") return;
+  const colors = ["#7c3aed", "#db2777", "#f97316", "#facc15", "#10b981", "#0ea5e9"];
+  for (let i = 0; i < count; i++) {
+    const el = document.createElement("div");
+    el.className = "confetti-piece";
+    el.style.left = `${Math.random() * 100}vw`;
+    el.style.background = colors[i % colors.length];
+    el.style.setProperty("--dx", `${(Math.random() - 0.5) * 300}px`);
+    el.style.setProperty("--rot", `${Math.random() * 900}deg`);
+    el.style.setProperty("--dur", `${1.2 + Math.random() * 1.2}s`);
+    el.style.animationDelay = `${Math.random() * 0.25}s`;
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 3000);
+  }
+}

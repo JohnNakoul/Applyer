@@ -72,19 +72,19 @@ export default function Jobs() {
         }
       />
       <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="flex rounded-lg border border-zinc-200 bg-white p-0.5">
+        <div className="flex rounded-lg border border-violet-100 bg-white p-0.5">
           {TABS.map((t) => (
             <button
               key={t.value}
               onClick={() => setTab(t.value)}
-              className={cx("rounded-md px-3 py-1.5 text-[13px] font-medium", tab === t.value ? "bg-zinc-900 text-white" : "text-zinc-600 hover:text-zinc-900")}
+              className={cx("rounded-md px-3 py-1.5 text-[13px] font-medium", tab === t.value ? "bg-[#1b1236] text-white" : "text-violet-900/70 hover:text-violet-950")}
             >
               {t.label} <span className="opacity-60">{count(t.value).toLocaleString()}</span>
             </button>
           ))}
         </div>
         <div className="relative w-72">
-          <Search className="absolute left-3 top-2.5 size-4 text-zinc-400" />
+          <Search className="absolute left-3 top-2.5 size-4 text-violet-900/40" />
           <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className="pl-9" />
         </div>
       </div>
@@ -95,21 +95,21 @@ export default function Jobs() {
             Press “Find jobs now”, or widen your search in Settings.
           </Empty>
         ) : (
-          <ul className="divide-y divide-zinc-100">
+          <ul className="divide-y divide-violet-50">
             {data.rows.map((j) => {
               const ats = ATS_LABEL[j.ats || "other"] ?? ATS_LABEL.other;
               return (
                 <li key={j.id} className="flex flex-wrap items-center gap-4 px-5 py-3">
                   <div className="min-w-0 flex-1">
                     <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-zinc-900">{j.title}</span>
+                      <span className="truncate text-sm font-medium text-violet-950">{j.title}</span>
                       {j.job_type === "intern" && <Badge color="blue">Intern</Badge>}
                       {j.job_type === "new_grad" && <Badge color="indigo">New grad</Badge>}
                     </div>
-                    <div className="truncate text-[13px] text-zinc-500">
+                    <div className="truncate text-[13px] text-violet-900/60">
                       {j.company_name} · {j.location || "n/a"} · posted {timeAgo(j.posted_at || j.discovered_at)}
                     </div>
-                    {j.status === "ignored" && j.match_reason && <div className="text-xs text-zinc-400">Filtered: {j.match_reason}</div>}
+                    {j.status === "ignored" && j.match_reason && <div className="text-xs text-violet-900/40">Filtered: {j.match_reason}</div>}
                   </div>
                   <Badge color={ats.auto ? "green" : "gray"}>{ats.auto ? `Auto · ${ats.label}` : "Manual apply"}</Badge>
                   {j.application_status && <StatusBadge status={j.application_status} />}

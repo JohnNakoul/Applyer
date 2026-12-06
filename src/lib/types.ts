@@ -134,6 +134,8 @@ export type Settings = {
     delaySeconds: number;
     coverLetter: "never" | "when_required" | "always";
   };
+  /** How cover letters are written when one is used (see apply.coverLetter for when). */
+  coverLetterTailoring: { source: "base" | "scratch"; strength: "light" | "full" };
   schedule: { enabled: boolean; intervalMinutes: number };
   notifications: {
     emailEnabled: boolean;

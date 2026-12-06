@@ -51,6 +51,7 @@ export const DEFAULT_SETTINGS: Settings = {
     delaySeconds: 45,
     coverLetter: "when_required",
   },
+  coverLetterTailoring: { source: "base", strength: "light" },
   schedule: { enabled: false, intervalMinutes: 60 },
   notifications: {
     emailEnabled: false,

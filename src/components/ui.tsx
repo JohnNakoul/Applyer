@@ -20,13 +20,13 @@ export function Button({
       {...rest}
       disabled={rest.disabled || loading}
       className={cx(
-        "inline-flex items-center justify-center gap-1.5 rounded-lg font-medium transition-colors disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
+        "inline-flex items-center justify-center gap-1.5 rounded-xl font-semibold transition-all active:scale-[0.98] disabled:opacity-50 disabled:pointer-events-none whitespace-nowrap",
         size === "sm" ? "h-8 px-3 text-[13px]" : "h-9 px-4 text-sm",
-        variant === "primary" && "bg-indigo-600 text-white hover:bg-indigo-700 shadow-sm",
-        variant === "secondary" && "bg-white text-zinc-800 border border-zinc-200 hover:bg-zinc-50 shadow-sm",
-        variant === "ghost" && "text-zinc-600 hover:bg-zinc-100",
+        variant === "primary" && "brand-gradient text-white shadow-md shadow-fuchsia-500/20 hover:brightness-110 hover:shadow-lg",
+        variant === "secondary" && "bg-white text-violet-950 border border-violet-200/70 hover:border-violet-300 hover:bg-violet-50/60 shadow-sm",
+        variant === "ghost" && "text-violet-900/70 hover:bg-violet-100/60 hover:text-violet-950",
         variant === "danger" && "bg-white text-red-600 border border-red-200 hover:bg-red-50",
-        variant === "success" && "bg-emerald-600 text-white hover:bg-emerald-700 shadow-sm",
+        variant === "success" && "bg-emerald-500 text-white shadow-md shadow-emerald-500/25 hover:bg-emerald-600",
         className,
       )}
     >
@@ -38,11 +38,11 @@ export function Button({
 
 export function Card({ className, children, title, description, actions }: { className?: string; children?: React.ReactNode; title?: React.ReactNode; description?: React.ReactNode; actions?: React.ReactNode }) {
   return (
-    <section className={cx("rounded-xl border border-zinc-200/80 bg-white shadow-[0_1px_2px_rgba(0,0,0,0.03)]", className)}>
+    <section className={cx("rounded-2xl border border-violet-100 bg-white/90 shadow-[0_1px_3px_rgba(76,29,149,0.06),0_8px_24px_-12px_rgba(76,29,149,0.12)]", className)}>
       {(title || actions) && (
-        <header className="flex items-start justify-between gap-4 border-b border-zinc-100 px-5 py-4">
+        <header className="flex items-start justify-between gap-4 border-b border-violet-50 px-5 py-4">
           <div>
-            <h2 className="text-[15px] font-semibold text-zinc-900">{title}</h2>
+            <h2 className="font-display text-[16px] font-semibold text-violet-950">{title}</h2>
             {description && <p className="mt-0.5 text-[13px] text-zinc-500">{description}</p>}
           </div>
           {actions && <div className="flex shrink-0 items-center gap-2">{actions}</div>}
@@ -57,8 +57,8 @@ export function PageHeader({ title, description, actions }: { title: string; des
   return (
     <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
       <div>
-        <h1 className="text-2xl font-semibold tracking-tight text-zinc-900">{title}</h1>
-        {description && <p className="mt-1 text-sm text-zinc-500">{description}</p>}
+        <h1 className="font-display text-3xl font-bold tracking-tight text-violet-950">{title}</h1>
+        {description && <p className="mt-1.5 max-w-2xl text-sm text-violet-900/60">{description}</p>}
       </div>
       {actions && <div className="flex items-center gap-2">{actions}</div>}
     </div>
@@ -66,7 +66,7 @@ export function PageHeader({ title, description, actions }: { title: string; des
 }
 
 const inputCls =
-  "w-full rounded-lg border border-zinc-200 bg-white px-3 py-2 text-sm text-zinc-900 placeholder:text-zinc-400 shadow-[0_1px_1px_rgba(0,0,0,0.02)] focus:border-indigo-400 focus:outline-none focus:ring-3 focus:ring-indigo-100";
+  "w-full rounded-xl border border-violet-200/70 bg-white px-3 py-2 text-sm text-violet-950 placeholder:text-violet-300 focus:border-fuchsia-400 focus:outline-none focus:ring-3 focus:ring-fuchsia-100";
 
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(inputCls, "h-9 py-0", props.className)} />;
@@ -89,7 +89,7 @@ export function Select({ options, ...props }: React.SelectHTMLAttributes<HTMLSel
 export function Field({ label, hint, children, className }: { label: React.ReactNode; hint?: React.ReactNode; children: React.ReactNode; className?: string }) {
   return (
     <label className={cx("block", className)}>
-      <span className="mb-1.5 block text-[13px] font-medium text-zinc-700">{label}</span>
+      <span className="mb-1.5 block text-[13px] font-semibold text-violet-950/80">{label}</span>
       {children}
       {hint && <span className="mt-1 block text-xs text-zinc-500">{hint}</span>}
     </label>
@@ -101,7 +101,7 @@ export function Toggle({ checked, onChange, label, description, disabled }: { ch
     <label className={cx("flex items-start justify-between gap-4", disabled && "opacity-50")}>
       {(label || description) && (
         <span>
-          <span className="block text-sm font-medium text-zinc-800">{label}</span>
+          <span className="block text-sm font-semibold text-violet-950">{label}</span>
           {description && <span className="mt-0.5 block text-[13px] text-zinc-500">{description}</span>}
         </span>
       )}
@@ -111,7 +111,7 @@ export function Toggle({ checked, onChange, label, description, disabled }: { ch
         aria-checked={checked}
         disabled={disabled}
         onClick={() => onChange(!checked)}
-        className={cx("relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors", checked ? "bg-indigo-600" : "bg-zinc-300")}
+        className={cx("relative mt-0.5 inline-flex h-5 w-9 shrink-0 items-center rounded-full transition-colors", checked ? "brand-gradient" : "bg-violet-200")}
       >
         <span className={cx("inline-block size-4 rounded-full bg-white shadow transition-transform", checked ? "translate-x-4.5" : "translate-x-0.5")} />
       </button>
@@ -120,20 +120,21 @@ export function Toggle({ checked, onChange, label, description, disabled }: { ch
 }
 
 const BADGE: Record<string, string> = {
-  gray: "bg-zinc-100 text-zinc-700",
-  indigo: "bg-indigo-50 text-indigo-700",
-  green: "bg-emerald-50 text-emerald-700",
-  amber: "bg-amber-50 text-amber-800",
-  red: "bg-red-50 text-red-700",
-  blue: "bg-sky-50 text-sky-700",
-  violet: "bg-violet-50 text-violet-700",
+  gray: "bg-violet-50 text-violet-900/70",
+  indigo: "bg-violet-100 text-violet-700",
+  green: "bg-emerald-100 text-emerald-700",
+  amber: "bg-amber-100 text-amber-800",
+  red: "bg-rose-100 text-rose-700",
+  blue: "bg-sky-100 text-sky-700",
+  violet: "bg-fuchsia-100 text-fuchsia-700",
 };
 export function Badge({ color = "gray", children, className }: { color?: keyof typeof BADGE; children: React.ReactNode; className?: string }) {
-  return <span className={cx("inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-xs font-medium", BADGE[color], className)}>{children}</span>;
+  return <span className={cx("inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-xs font-semibold", BADGE[color], className)}>{children}</span>;
 }
 
 export const STATUS: Record<string, { label: string; color: keyof typeof BADGE }> = {
   awaiting_confirmation: { label: "Needs confirmation", color: "amber" },
+  awaiting_review: { label: "Waiting for your OK", color: "amber" },
   queued: { label: "Queued", color: "blue" },
   processing: { label: "Working…", color: "indigo" },
   applied: { label: "Applied", color: "green" },
@@ -158,9 +159,9 @@ export function AtsScore({ score }: { score: number | null | undefined }) {
 export function Empty({ icon, title, children }: { icon?: React.ReactNode; title: string; children?: React.ReactNode }) {
   return (
     <div className="flex flex-col items-center justify-center px-6 py-14 text-center">
-      {icon && <div className="mb-3 text-zinc-300">{icon}</div>}
-      <p className="text-sm font-medium text-zinc-700">{title}</p>
-      {children && <div className="mt-1 max-w-md text-[13px] text-zinc-500">{children}</div>}
+      {icon && <div className="mb-3 flex size-14 items-center justify-center rounded-2xl bg-violet-100 text-violet-500">{icon}</div>}
+      <p className="font-display text-base font-semibold text-violet-950">{title}</p>
+      {children && <div className="mt-1 max-w-md text-[13px] text-violet-900/60">{children}</div>}
     </div>
   );
 }
@@ -197,9 +198,9 @@ export function TagInput({ value, onChange, placeholder }: { value: string[]; on
     setDraft("");
   };
   return (
-    <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-lg border border-zinc-200 bg-white px-2 py-1.5 focus-within:border-indigo-400 focus-within:ring-3 focus-within:ring-indigo-100">
+    <div className="flex min-h-9 flex-wrap items-center gap-1.5 rounded-xl border border-violet-200/70 bg-white px-2 py-1.5 focus-within:border-fuchsia-400 focus-within:ring-3 focus-within:ring-fuchsia-100">
       {value.map((t) => (
-        <span key={t} className="inline-flex items-center gap-1 rounded-md bg-zinc-100 px-2 py-0.5 text-xs text-zinc-700">
+        <span key={t} className="inline-flex items-center gap-1 rounded-lg bg-violet-100 px-2 py-0.5 text-xs font-medium text-violet-800">
           {t}
           <button type="button" onClick={() => onChange(value.filter((x) => x !== t))} className="text-zinc-400 hover:text-zinc-700" aria-label={`Remove ${t}`}>
             <X className="size-3" />

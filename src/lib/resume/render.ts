@@ -4,6 +4,10 @@ import type { Profile, ResumeItem, TailoredResume } from "../types";
 
 const esc = (s: string = "") => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;");
 
+/** "Technical Skills" for technical resumes (as in Jake's template), plain "Skills" otherwise. */
+const skillsHeading = (r: TailoredResume) =>
+  r.skills.some((g) => /language|framework|developer|librar|technolog|cloud|database|programming/i.test(g.name)) ? "Technical Skills" : "Skills";
+
 const prettyUrl = (u?: string) => (u || "").replace(/^https?:\/\/(www\.)?/, "").replace(/\/$/, "");
 
 function contactLine(p: Profile) {
@@ -55,7 +59,7 @@ export function resumeHtml(r: TailoredResume, p: Profile, fontPt = 10.5): string
     ${section("Experience", r.experiences.map((i) => item(i, false)).join(""))}
     ${section("Projects", r.projects.map((i) => item(i, true)).join(""))}
     ${section(
-      "Technical Skills",
+      skillsHeading(r),
       `<div class="skills">${r.skills
         .filter((g) => g.items.length)
         .map((g) => `<div><span class="b">${esc(g.name)}:</span> ${esc(g.items.join(", "))}</div>`)
@@ -180,7 +184,7 @@ ${r.education.map((e) => `  \\resumeSubheading{${tex(e.school)}}{${tex(e.locatio
 \\resumeSubHeadingListEnd
 ${r.experiences.length ? `\\section{Experience}\n\\resumeSubHeadingListStart\n${r.experiences.map((i) => entry(i, false)).join("\n")}\n\\resumeSubHeadingListEnd` : ""}
 ${r.projects.length ? `\\section{Projects}\n\\resumeSubHeadingListStart\n${r.projects.map((i) => entry(i, true)).join("\n")}\n\\resumeSubHeadingListEnd` : ""}
-\\section{Technical Skills}
+\\section{${skillsHeading(r)}}
 \\begin{itemize}[leftmargin=0.15in, label={}]
   \\small{\\item{
 ${r.skills.filter((g) => g.items.length).map((g) => `    \\textbf{${tex(g.name)}}{: ${tex(g.items.join(", "))}} \\\\`).join("\n")}

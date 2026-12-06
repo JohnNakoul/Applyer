@@ -64,7 +64,9 @@ export async function POST(req: Request, { params }: Ctx) {
       const job = get<Job>("SELECT * FROM jobs WHERE id = ?", app.job_id);
       if (!job || !app.resume_json) return bad("Nothing to write a cover letter from yet.");
       try {
-        const text = await writeCoverLetter(job, JSON.parse(app.resume_json), getProfile());
+        const prev = app.ats_report ? (JSON.parse(app.ats_report) as AtsReport) : null;
+        const kw = prev ? { hard: [...prev.matched, ...prev.missing], soft: [], title: [] } : null;
+        const text = await writeCoverLetter(job, JSON.parse(app.resume_json), getProfile(), kw);
         run("UPDATE applications SET cover_letter = ?, updated_at = datetime('now') WHERE id = ?", text, id);
         return json({ ok: true, coverLetter: text });
       } catch (e) {

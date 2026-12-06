@@ -4,7 +4,6 @@ import { all, get, log, run } from "./db";
 import { applyToJob } from "./apply/engine";
 import { renderBrowser } from "./browser";
 import { matchJob } from "./filters";
-import { chat } from "./llm";
 import { notify } from "./notify";
 import { DATA_DIR, RESUME_DIR } from "./paths";
 import { extractKeywords, scoreResume, type JdKeywords } from "./resume/ats";
@@ -14,7 +13,7 @@ import { fetchDescription } from "./sources/boards";
 import { discoverJobs } from "./sources/index";
 import { getBank, getProfile, getSettings, saveProfile } from "./store";
 import type { Application, AtsReport, Company, Job, Profile, Settings, TailoredResume } from "./types";
-import { WRITING_RULES } from "./writing";
+import { tailorCoverLetter } from "./coverletter";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
@@ -136,20 +135,8 @@ export async function buildResume(
   return { resume: best!.resume, report: best!.report, pdf: finalPdf, tex, keywords };
 }
 
-export async function writeCoverLetter(job: Pick<Job, "title" | "company_name" | "description">, resume: TailoredResume, profile: Profile) {
-  return chat(
-    [
-      {
-        role: "system",
-        content: `You write concise, specific cover letters for students and new grads. 170-230 words, 3 short paragraphs, no placeholders, no address block. Tie two or three concrete things from the resume to what this job needs.\n\n${WRITING_RULES}`,
-      },
-      {
-        role: "user",
-        content: `Candidate: ${profile.firstName} ${profile.lastName}\nResume: ${JSON.stringify({ exp: resume.experiences.map((e) => [e.title, e.organization, e.bullets]), proj: resume.projects.map((p) => [p.title, p.technologies, p.bullets]), edu: resume.education })}\n\nJob: ${job.title} at ${job.company_name}\n${(job.description || "").slice(0, 5000)}\n\nWrite the letter body starting with "Dear Hiring Team," and ending with "Sincerely,\\n${profile.firstName} ${profile.lastName}".`,
-      },
-    ],
-    { temperature: 0.6 },
-  );
+export async function writeCoverLetter(job: Pick<Job, "title" | "company_name" | "description">, resume: TailoredResume, profile: Profile, keywords?: JdKeywords | null) {
+  return tailorCoverLetter(job, resume, profile, getSettings(), keywords);
 }
 
 export async function coverLetterPdf(text: string, outBase: string) {
@@ -229,7 +216,8 @@ export async function processApplication(id: number) {
 
     let clText = app.cover_letter;
     if (!clText && s.apply.coverLetter !== "never") {
-      clText = await writeCoverLetter(job, built.resume, profile).catch(() => null);
+      const kw = built.report ? { hard: [...built.report.matched, ...built.report.missing], soft: [], title: [] } : null;
+      clText = await writeCoverLetter(job, built.resume, profile, kw).catch(() => null);
       if (clText) set({ cover_letter: clText });
     }
 

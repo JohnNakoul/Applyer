@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "concurrently -k -n web,worker -c blue,magenta \"next dev\" \"npm:worker\"",
     "web": "next dev",
-    "worker": "tsx --disable-warning=ExperimentalWarning worker/index.ts",
+    "worker": "tsx watch --disable-warning=ExperimentalWarning worker/index.ts",
     "build": "next build",
     "start": "concurrently -k -n web,worker \"next start\" \"npm:worker\"",
     "lint": "eslint",
