@@ -1,0 +1,110 @@
+import OpenAI from "openai";
+import { getSettings } from "./store";
+import type { LlmProvider, Settings } from "./types";
+
+/** All supported providers expose an OpenAI-compatible endpoint, so one client covers them. */
+export const PROVIDERS: Record<LlmProvider, { label: string; baseURL: string; defaultModel: string; keyUrl?: string; free?: boolean }> = {
+  gemini: {
+    label: "Google Gemini (free tier)",
+    baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
+    defaultModel: "gemini-flash-latest",
+    keyUrl: "https://aistudio.google.com/apikey",
+    free: true,
+  },
+  groq: {
+    label: "Groq (free tier)",
+    baseURL: "https://api.groq.com/openai/v1",
+    defaultModel: "llama-3.3-70b-versatile",
+    keyUrl: "https://console.groq.com/keys",
+    free: true,
+  },
+  openrouter: {
+    label: "OpenRouter (has free models)",
+    baseURL: "https://openrouter.ai/api/v1",
+    defaultModel: "deepseek/deepseek-chat:free",
+    keyUrl: "https://openrouter.ai/keys",
+    free: true,
+  },
+  deepseek: { label: "DeepSeek (very cheap)", baseURL: "https://api.deepseek.com/v1", defaultModel: "deepseek-chat", keyUrl: "https://platform.deepseek.com/api_keys" },
+  ollama: { label: "Ollama (local, free)", baseURL: "http://localhost:11434/v1", defaultModel: "llama3.1", free: true },
+  anthropic: { label: "Anthropic Claude", baseURL: "https://api.anthropic.com/v1/", defaultModel: "claude-sonnet-5-5", keyUrl: "https://console.anthropic.com/" },
+  openai: { label: "OpenAI", baseURL: "https://api.openai.com/v1", defaultModel: "gpt-5-mini", keyUrl: "https://platform.openai.com/api-keys" },
+  custom: { label: "Custom (OpenAI-compatible)", baseURL: "", defaultModel: "" },
+};
+
+function client(s: Settings["llm"]) {
+  const p = PROVIDERS[s.provider];
+  const baseURL = s.baseURL || p.baseURL;
+  if (!baseURL) throw new Error("No base URL configured for the AI provider.");
+  if (!s.apiKey && s.provider !== "ollama") throw new Error("No AI API key set. Add one in Settings → AI provider.");
+  return new OpenAI({ apiKey: s.apiKey || "ollama", baseURL, maxRetries: 0, timeout: 120_000 });
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+export async function chat(
+  messages: { role: "system" | "user" | "assistant"; content: string }[],
+  opts: { json?: boolean; temperature?: number; llm?: Settings["llm"] } = {},
+): Promise<string> {
+  const cfg = opts.llm ?? getSettings().llm;
+  const c = client(cfg);
+  const model = cfg.model || PROVIDERS[cfg.provider].defaultModel;
+  let lastErr: unknown;
+  for (let attempt = 0; attempt < 5; attempt++) {
+    try {
+      const res = await c.chat.completions.create({
+        model,
+        messages,
+        temperature: opts.temperature ?? 0.3,
+        ...(opts.json && cfg.provider !== "anthropic" ? { response_format: { type: "json_object" as const } } : {}),
+      });
+      const text = res.choices[0]?.message?.content ?? "";
+      if (!text.trim()) throw new Error("Empty response from model");
+      return text;
+    } catch (e) {
+      lastErr = e;
+      const status = (e as { status?: number }).status;
+      // Free tiers rate-limit aggressively: back off and retry on 429/5xx.
+      if (status === 429 || (status && status >= 500) || String(e).includes("Empty response")) {
+        await sleep(Math.min(60_000, 4000 * 2 ** attempt));
+        continue;
+      }
+      throw e;
+    }
+  }
+  throw lastErr;
+}
+
+/** Ask for JSON and parse it robustly (strips code fences / surrounding prose). */
+export async function chatJSON<T>(system: string, user: string, opts: { temperature?: number; llm?: Settings["llm"] } = {}): Promise<T> {
+  const text = await chat(
+    [
+      { role: "system", content: system + "\n\nRespond with a single valid JSON object only. No markdown, no commentary." },
+      { role: "user", content: user },
+    ],
+    { json: true, ...opts },
+  );
+  return parseJsonLoose<T>(text);
+}
+
+export function parseJsonLoose<T>(text: string): T {
+  let t = text.trim().replace(/^```(?:json)?\s*/i, "").replace(/```\s*$/, "");
+  try {
+    return JSON.parse(t) as T;
+  } catch {
+    const start = t.indexOf("{");
+    const end = t.lastIndexOf("}");
+    if (start >= 0 && end > start) {
+      t = t.slice(start, end + 1);
+      return JSON.parse(t) as T;
+    }
+    throw new Error("Model did not return valid JSON: " + text.slice(0, 200));
+  }
+}
+
+export async function listModels(cfg: Settings["llm"]): Promise<string[]> {
+  const c = client(cfg);
+  const out: string[] = [];
+  for await (const m of c.models.list()) out.push(m.id.replace(/^models\//, ""));
+  return out.sort();
+}
