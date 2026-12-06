@@ -81,5 +81,8 @@ $("disconnect").onclick = async (e) => {
   show();
 };
 
+chrome.storage.local.get(["autoRun"]).then(({ autoRun }) => ($("autoRun").checked = !!autoRun));
+$("autoRun").onchange = (e) => chrome.storage.local.set({ autoRun: e.target.checked, autoHours: 3 });
+
 show();
 setInterval(refresh, 2000);

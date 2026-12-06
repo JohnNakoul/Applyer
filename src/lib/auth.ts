@@ -1,7 +1,7 @@
 import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
 import { promisify } from "node:util";
 import { cookies } from "next/headers";
-import { get, run, runAs, sysGet, sysSet } from "./db";
+import { get, run, runAs, seedCompaniesIfEmpty, sysGet, sysSet } from "./db";
 
 /**
  * Accounts: email + password (scrypt), and a signed, httpOnly session cookie.
@@ -100,3 +100,21 @@ export function withUser<C = unknown>(handler: Handler<C>): Handler<C> {
     return runAs(id, () => handler(req, ctx));
   };
 }
+
+/** Create an account with the default company list and a profile started from what we know. */
+export async function createUser(email: string, passwordHash: string, names: { firstName?: string; lastName?: string } = {}): Promise<number> {
+  const r = await run("INSERT INTO users(email, password_hash) VALUES(?, ?) RETURNING id", email, passwordHash);
+  const id = r.rows[0].id as number;
+  await runAs(id, async () => {
+    await seedCompaniesIfEmpty();
+    await run(
+      "INSERT INTO user_kv(user_id, key, value) VALUES(?, 'profile', ?) ON CONFLICT DO NOTHING",
+      id,
+      JSON.stringify({ email, ...(names.firstName ? { firstName: names.firstName } : {}), ...(names.lastName ? { lastName: names.lastName } : {}) }),
+    );
+  });
+  return id;
+}
+
+/** Accounts made with Google/GitHub/Discord have no password; this marker never matches one. */
+export const NO_PASSWORD = "oauth-only";

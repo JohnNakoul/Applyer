@@ -117,6 +117,17 @@ button:disabled {
   color: #7c3aed;
   font-size: 11px;
 }
+label.row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 12px 0 0;
+  font-weight: 400;
+}
+label.row input {
+  width: auto;
+  margin: 0;
+}
 #log {
   margin: 12px 0 0;
   padding: 0;

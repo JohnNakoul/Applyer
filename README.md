@@ -60,6 +60,14 @@ The tables create themselves on first use.
 2. Repository access: **Only select repositories** → this repo. Permissions: **Actions → Read and write**. Generate and copy it.
 3. In Vercel → Project → **Settings → Environment Variables** add `GITHUB_DISPATCH_TOKEN` (the token) and `GITHUB_REPO` (e.g. `your-name/Applyer`), then redeploy.
 
+### 6. Sign in with Google, GitHub or Discord (optional, each one separate)
+Each button appears on the login page once its two values are set in Vercel (then redeploy). In every case the **callback / redirect URL** is `https://<your site>/api/auth/callback/<google|github|discord>`.
+- **Google**: [Google Cloud Console](https://console.cloud.google.com) → create a project → **APIs & Services → OAuth consent screen** (External, add your email as a test user) → **Credentials → Create credentials → OAuth client ID** → Web application → add the redirect URL. Copy into `GOOGLE_CLIENT_ID` / `GOOGLE_CLIENT_SECRET`.
+- **GitHub**: GitHub → Settings → Developer settings → **OAuth Apps → New OAuth App**. Homepage URL = your site, callback URL as above. Generate a client secret. Copy into `GITHUB_CLIENT_ID` / `GITHUB_CLIENT_SECRET`.
+- **Discord**: [Discord Developer Portal](https://discord.com/developers/applications) → **New Application** → **OAuth2** → add the redirect URL, copy the client ID and reset/copy the secret into `DISCORD_CLIENT_ID` / `DISCORD_CLIENT_SECRET`.
+
+Signing in with a provider whose verified email matches an existing account signs you into that account.
+
 ### Optional
 - **Email notifications**: create a Gmail account for the site, turn on 2-Step Verification, then Google Account → Security → **App passwords** → create one. Add `GMAIL_USER` and `GMAIL_APP_PASSWORD` to both Vercel and GitHub secrets.
 - **Adzuna** (job search in every field): free keys at https://developer.adzuna.com. Add `ADZUNA_APP_ID` and `ADZUNA_APP_KEY` to both Vercel and GitHub secrets.
@@ -82,6 +90,12 @@ npm run dev                      # embedded Postgres + website + worker
 Open http://localhost:3000. No database install needed: `npm run dev` starts an embedded Postgres (stored in `.localdb/`).
 
 Useful scripts: `npm run typecheck`, `npm run lint`, `npm run build:extension`, `npm run worker:once`, and `npx tsx worker/dev/smoke-scan.ts [url]` (read-only scan of a real application form).
+
+## Does it run while I'm offline?
+
+Yes, for most of it. The worker runs on GitHub's servers every 3 hours, so with **Keep going on its own** on (the default), Applyer finds new jobs, tailors your resume and applies while your computer is off. Two things still need you:
+- **Sign-in sites** (LinkedIn, Google, Amazon, Meta, Microsoft, Apple) go through the Chrome extension, so Chrome has to be open on your computer. Tick **Keep applying every 3 hours while Chrome is open** in the extension and it works through them on its own.
+- **Practice mode** (on at first), **Ask me first** mode, application limits (Google's 3 per 30 days), CAPTCHAs and email codes wait for you in *Needs you*.
 
 ## Good to know
 

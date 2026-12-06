@@ -100,14 +100,14 @@ export default function SettingsPage() {
           </div>
           <div className="mt-6 grid gap-5 md:grid-cols-2">
             <Toggle checked={s.apply.dryRun} onChange={(v) => up((x) => (x.apply.dryRun = v))} label="Practice mode" description="Fills forms and saves screenshots, but doesn't submit." />
-            <Toggle checked={s.schedule.enabled} onChange={(v) => up((x) => (x.schedule.enabled = v))} label="Look for jobs automatically" description={`Every ${s.schedule.intervalMinutes} minutes.`} />
+            <Toggle checked={s.schedule.enabled} onChange={(v) => up((x) => (x.schedule.enabled = v))} label="Keep going on its own" description="Finds jobs and applies every few hours, even when you're offline." />
             <Toggle checked={s.apply.tryOtherSites} onChange={(v) => up((x) => (x.apply.tryOtherSites = v))} label="Try other career sites" description="Use the step-by-step form filler on sites without a dedicated adapter (beta)." />
             <Toggle checked={!s.apply.headless} onChange={(v) => up((x) => (x.apply.headless = !v))} label="Show the browser while applying" description="Useful for watching or troubleshooting." />
           </div>
           <div className="mt-6 grid gap-4 sm:grid-cols-3">
             <Field label="Max applications per day"><Input type="number" min={1} value={s.apply.maxPerDay} onChange={(e) => up((x) => (x.apply.maxPerDay = num(e.target.value, 1)))} /></Field>
             <Field label="Pause between applications (sec)"><Input type="number" min={0} value={s.apply.delaySeconds} onChange={(e) => up((x) => (x.apply.delaySeconds = num(e.target.value)))} /></Field>
-            <Field label="Check for jobs every (min)"><Input type="number" min={10} value={s.schedule.intervalMinutes} onChange={(e) => up((x) => (x.schedule.intervalMinutes = num(e.target.value, 10)))} /></Field>
+            <Field label="Check for jobs every (hours)" hint="The site runs every 3 hours at most."><Input type="number" min={3} value={Math.round(s.schedule.intervalMinutes / 60)} onChange={(e) => up((x) => (x.schedule.intervalMinutes = num(e.target.value, 3) * 60))} /></Field>
           </div>
         </Card>
 

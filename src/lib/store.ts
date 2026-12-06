@@ -56,7 +56,7 @@ export const DEFAULT_SETTINGS: Settings = {
   },
   resumeTemplate: { id: "jake", accent: "#2b59c3" },
   coverLetterTailoring: { source: "base", strength: "light" },
-  schedule: { enabled: false, intervalMinutes: 60 },
+  schedule: { enabled: true, intervalMinutes: 180 },
   notifications: {
     emailEnabled: false,
     gmailUser: "",

@@ -306,7 +306,7 @@ export default function Setup() {
                     ]}
                   />
                 </div>
-                <Toggle checked={settings.schedule.enabled} onChange={(v) => upS((s) => (s.schedule.enabled = v))} label="Look for new jobs every hour" description="While Applyer is running on this computer." />
+                <Toggle checked={settings.schedule.enabled} onChange={(v) => upS((s) => (s.schedule.enabled = v))} label="Keep going on its own" description="Applyer looks for new jobs and applies every few hours, even when you're offline." />
               </div>
             </StepIntro>
           )}

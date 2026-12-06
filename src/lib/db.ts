@@ -10,13 +10,20 @@ import { COMPANY_SEED, type CompanySeed } from "./companySeed";
  * and the worker does the same for each user it processes.
  */
 
-const SCHEMA_VERSION = "3";
+const SCHEMA_VERSION = "4";
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
   email TEXT UNIQUE NOT NULL,
   password_hash TEXT NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS user_identities (
+  provider TEXT NOT NULL,
+  subject TEXT NOT NULL,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (provider, subject)
 );
 CREATE TABLE IF NOT EXISTS user_kv (
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

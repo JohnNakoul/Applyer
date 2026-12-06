@@ -186,3 +186,22 @@ chrome.runtime.onMessage.addListener((msg, _sender, send) => {
   }
   return false;
 });
+
+// ---------------------------------------------------------------- automatic runs
+// "Keep applying while Chrome is open": work through the queue every few hours with no clicks.
+const ALARM = "applyer-auto";
+async function syncAlarm() {
+  const { autoRun, autoHours } = await chrome.storage.local.get(["autoRun", "autoHours"]);
+  await chrome.alarms.clear(ALARM);
+  if (autoRun) chrome.alarms.create(ALARM, { delayInMinutes: 1, periodInMinutes: Math.max(1, Number(autoHours) || 3) * 60 });
+}
+chrome.alarms.onAlarm.addListener((a) => {
+  if (a.name !== ALARM) return;
+  say("Automatic run started.");
+  runQueue();
+});
+chrome.runtime.onStartup.addListener(syncAlarm);
+chrome.runtime.onInstalled.addListener(syncAlarm);
+chrome.storage.onChanged.addListener((changes) => {
+  if (changes.autoRun || changes.autoHours) syncAlarm();
+});
