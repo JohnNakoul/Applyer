@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import type { Browser } from "playwright";
 import type { Profile, ResumeItem, TailoredResume } from "../types";
+import { withFonts } from "./fonts";
 import { contactParts as contactLine, dates, DEFAULT_TEMPLATE, renderTemplate, skillsHeading, type TemplateChoice } from "./templates";
 
 /** Kept for callers that only need Jake's layout. */
@@ -24,14 +25,15 @@ export async function renderPdf(
 ): Promise<{ resume: TailoredResume; pages: number }> {
   const r: TailoredResume = JSON.parse(JSON.stringify(resume));
   // Default to the template you picked on the Resume page.
-  let tpl: TemplateChoice = template ?? (await import("../store")).getSettings().resumeTemplate;
-  if (tpl.id === "custom" && !tpl.customHtml) tpl = { ...tpl, customHtml: (await import("./customTemplate")).getCustomTemplate()?.html };
+  let tpl: TemplateChoice = template ?? (await (await import("../store")).getSettings()).resumeTemplate;
+  if (tpl.id === "custom" && !tpl.customHtml) tpl = { ...tpl, customHtml: (await (await import("./customTemplate")).getCustomTemplate())?.html };
   const page = await browser.newPage({ viewport: { width: Math.round((8.5 - 1.1) * 96), height: 1000 } });
   try {
     let font = 10.5;
     const measure = async () => {
-      await page.setContent(renderTemplate(tpl, r, profile, font));
-      return page.evaluate(() => document.body.scrollHeight);
+      await page.setContent(withFonts(renderTemplate(tpl, r, profile, font)));
+      // Bottom edge of the lowest element: reliable for full documents and uploaded-template fragments alike.
+      return page.evaluate(`Math.ceil(Math.max(0, ...Array.from(document.body.querySelectorAll("*")).map((e) => e.getBoundingClientRect().bottom)))`) as Promise<number>;
     };
     let h = await measure();
     if (onePage) {

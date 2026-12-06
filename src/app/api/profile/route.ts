@@ -1,17 +1,18 @@
 import { body, dynamic, json } from "@/lib/api";
+import { withUser } from "@/lib/auth";
 import { getProfile, saveProfile } from "@/lib/store";
 import type { Profile } from "@/lib/types";
 
-export async function GET() {
+export const GET = withUser(async () => {
   await dynamic();
-  const p = getProfile();
+  const p = await getProfile();
   return json({ ...p, accountPassword: p.accountPassword ? "••••••••" : "" });
-}
+});
 
-export async function PUT(req: Request) {
+export const PUT = withUser(async (req) => {
   const incoming = await body<Profile>(req);
-  const cur = getProfile();
+  const cur = await getProfile();
   if (!incoming.accountPassword || incoming.accountPassword.startsWith("••")) incoming.accountPassword = cur.accountPassword;
-  saveProfile(incoming);
+  await saveProfile(incoming);
   return json({ ok: true });
-}
+});

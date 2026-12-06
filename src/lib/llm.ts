@@ -49,7 +49,7 @@ export async function chat(
   messages: ChatMessage[],
   opts: { json?: boolean; temperature?: number; llm?: Settings["llm"] } = {},
 ): Promise<string> {
-  const cfg = opts.llm ?? getSettings().llm;
+  const cfg = opts.llm ?? (await getSettings()).llm;
   const c = client(cfg);
   const model = cfg.model || PROVIDERS[cfg.provider].defaultModel;
   let lastErr: unknown;

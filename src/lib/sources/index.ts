@@ -1,8 +1,8 @@
-import { all, log, run } from "../db";
+import { all, insertMany, log, run, uid } from "../db";
+import { titleMatches } from "../filters";
 import type { Company, Settings } from "../types";
 import { fetchSimplify } from "./simplify";
 import { fetchAdzuna } from "./adzuna";
-import { fetchLinkedIn, LinkedInSignedOut } from "./linkedin";
 import { fetchPortals } from "./portals";
 import { fetchGreenhouse, fetchLever, fetchAshby, fetchWorkday, RateLimited } from "./boards";
 import { classifyJobType, detectAts } from "./util";
@@ -39,35 +39,35 @@ export function companyIndex(companies: Company[]) {
   return map;
 }
 
-/** Fetch all enabled sources and upsert into the jobs table. Returns the number of new jobs. */
+/**
+ * Fetch every enabled source for the current user. Postings are shared between users (jobs table);
+ * your own status for each lives in user_jobs. Only titles that fit your roles are stored.
+ */
 export async function discoverJobs(settings: Settings): Promise<number> {
-  const companies = all<Company>("SELECT * FROM companies");
-  const idx = companyIndex(companies);
+  const companies = await all<Company>("SELECT * FROM companies WHERE user_id = ?", uid());
   const found: DiscoveredJob[] = [];
 
   if (settings.search.sources.simplifyInternships && settings.search.jobTypes.some((t) => t === "intern" || t === "any")) {
     try {
       found.push(...(await fetchSimplify("intern")));
     } catch (e) {
-      log("error", `SimplifyJobs internships fetch failed: ${e}`);
+      await log("error", `Internship list fetch failed: ${e}`);
     }
   }
   if (settings.search.sources.simplifyNewGrad && settings.search.jobTypes.some((t) => t === "new_grad" || t === "any")) {
     try {
       found.push(...(await fetchSimplify("new_grad")));
     } catch (e) {
-      log("error", `SimplifyJobs new grad fetch failed: ${e}`);
+      await log("error", `New-grad list fetch failed: ${e}`);
     }
   }
-
   if (settings.search.sources.adzuna) {
     try {
       found.push(...(await fetchAdzuna(settings)));
     } catch (e) {
-      log("warn", `Adzuna search failed: ${e}`);
+      await log("warn", `Adzuna search failed: ${e}`);
     }
   }
-
   if (settings.search.sources.portals) {
     const selected = new Set(companies.filter((c) => c.enabled).map((c) => c.name));
     try {
@@ -75,15 +75,7 @@ export async function discoverJobs(settings: Settings): Promise<number> {
       for (const j of jobs) j.companyId = companies.find((c) => c.name === j.companyName)?.id ?? null;
       found.push(...jobs);
     } catch (e) {
-      log("warn", `Big-tech portal search failed: ${e}`);
-    }
-  }
-
-  if (settings.search.sources.linkedin) {
-    try {
-      found.push(...(await fetchLinkedIn(settings)));
-    } catch (e) {
-      log(e instanceof LinkedInSignedOut ? "warn" : "error", `LinkedIn search: ${e instanceof Error ? e.message : e}`);
+      await log("warn", `Big-tech career site search failed: ${e}`);
     }
   }
 
@@ -98,51 +90,46 @@ export async function discoverJobs(settings: Settings): Promise<number> {
         else if (c.ats === "ashby" && c.board) jobs = await fetchAshby(c.board, c.name);
         else if (c.ats === "workday" && c.workday_host && c.workday_tenant && c.workday_site) {
           jobs = await fetchWorkday(c.workday_host, c.workday_tenant, c.workday_site, c.name, settings.search.roleKeywords);
-          await sleep(2000); // Workday rate-limits; be gentle
+          await sleep(2000);
         }
         jobs.forEach((j) => (j.companyId = c.id));
         found.push(...jobs);
-        run("UPDATE companies SET last_fetched_at = datetime('now'), last_error = NULL, verified = 1 WHERE id = ?", c.id);
+        await run("UPDATE companies SET last_fetched_at = now(), last_error = NULL, verified = 1 WHERE id = ?", c.id);
       } catch (e) {
         if (e instanceof RateLimited) {
-          // Not a broken config: skip this run, try again next time.
-          log("info", `${c.name}: ${e.message}; will retry next run.`);
+          await log("info", `${c.name}: ${e.message}; will retry next run.`);
           if (c.ats === "workday") workdayBackoff = true;
           continue;
         }
-        run("UPDATE companies SET last_fetched_at = datetime('now'), last_error = ? WHERE id = ?", String(e).slice(0, 300), c.id);
-        log("warn", `Fetching ${c.name} (${c.ats}) failed: ${e}`);
+        await run("UPDATE companies SET last_fetched_at = now(), last_error = ? WHERE id = ?", String(e).slice(0, 300), c.id);
+        await log("warn", `Reading ${c.name}'s job board failed: ${e}`);
       }
     }
   }
 
-  const ins = `INSERT OR IGNORE INTO jobs(id, source, company_id, company_name, title, location, url, ats, job_type, description, sponsorship, posted_at)
-               VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`;
-  let added = 0;
-  const seenUrls = new Set(all<{ url: string }>("SELECT url FROM jobs").map((r) => canonicalUrl(r.url)));
+  return storeDiscovered(found, settings, companies);
+}
+
+/** Save postings (shared) and link the new ones to the current user. Also used by the Chrome extension. */
+export async function storeDiscovered(found: DiscoveredJob[], settings: Settings, companies?: Company[]): Promise<number> {
+  companies ??= await all<Company>("SELECT * FROM companies WHERE user_id = ?", uid());
+  const idx = companyIndex(companies);
+  const mine = new Set((await all<{ url: string }>("SELECT j.url FROM user_jobs uj JOIN jobs j ON j.id = uj.job_id WHERE uj.user_id = ?", uid())).map((r) => canonicalUrl(r.url)));
+  const jobRows: unknown[][] = [];
+  const userRows: unknown[][] = [];
+  const seen = new Set<string>();
   for (const j of found) {
+    if (!titleMatches(j.title, settings)) continue;
     const cu = canonicalUrl(j.url);
-    if (seenUrls.has(cu)) continue; // same posting from another source
-    seenUrls.add(cu);
+    if (mine.has(cu) || seen.has(cu)) continue; // same posting from another source
+    seen.add(cu);
     const company = j.companyId ? companies.find((c) => c.id === j.companyId) : idx.get(normalizeName(j.companyName));
-    const r = run(
-      ins,
-      j.id,
-      j.source,
-      company?.id ?? null,
-      company?.name ?? j.companyName,
-      j.title,
-      j.location,
-      j.url,
-      detectAts(j.url),
-      j.jobType ?? classifyJobType(j.title),
-      j.description ?? null,
-      j.sponsorship ?? null,
-      j.postedAt ?? null,
-    );
-    added += Number(r.changes);
+    jobRows.push([j.id, j.source, company?.name ?? j.companyName, j.title, j.location, j.url, detectAts(j.url), j.jobType ?? classifyJobType(j.title), j.description ?? null, j.sponsorship ?? null, j.postedAt ?? null]);
+    userRows.push([uid(), j.id, company?.id ?? null]);
   }
-  log("info", `Discovery: ${found.length} postings scanned, ${added} new.`);
+  await insertMany("jobs", ["id", "source", "company_name", "title", "location", "url", "ats", "job_type", "description", "sponsorship", "posted_at"], jobRows);
+  const added = (await insertMany("user_jobs", ["user_id", "job_id", "company_id"], userRows, "ON CONFLICT DO NOTHING RETURNING job_id")).length;
+  await log("info", `Found ${found.length.toLocaleString()} postings, ${added} new for you.`);
   return added;
 }
 

@@ -1,14 +1,15 @@
 import { body, dynamic, json } from "@/lib/api";
+import { withUser } from "@/lib/auth";
 import { getSettings, mergeIncomingSettings, redactSettings, saveSettings } from "@/lib/store";
 import type { Settings } from "@/lib/types";
 
-export async function GET() {
+export const GET = withUser(async () => {
   await dynamic();
-  return json(redactSettings(getSettings()));
-}
+  return json(redactSettings(await getSettings()));
+});
 
-export async function PUT(req: Request) {
-  const next = mergeIncomingSettings(await body<Settings>(req));
-  saveSettings(next);
+export const PUT = withUser(async (req) => {
+  const next = await mergeIncomingSettings(await body<Settings>(req));
+  await saveSettings(next);
   return json(redactSettings(next));
-}
+});

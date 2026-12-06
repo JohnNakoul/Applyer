@@ -25,7 +25,7 @@ const resumeSummary = (r: TailoredResume) =>
  * - Without one (or source = scratch): write a new letter from the tailored resume.
  */
 export async function tailorCoverLetter(job: Job, resume: TailoredResume, profile: Profile, s: Settings, keywords?: JdKeywords | null): Promise<string> {
-  const base = getCoverBase().trim();
+  const base = (await getCoverBase()).trim();
   const cfg = s.coverLetterTailoring;
   const kw = (keywords?.hard?.length ? keywords.hard : dictionaryKeywords(job.description || "")).slice(0, 15);
   const sign = `Sincerely,\n${profile.firstName} ${profile.lastName}`;

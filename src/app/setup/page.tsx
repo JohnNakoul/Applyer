@@ -13,7 +13,7 @@ type JobType = Settings["search"]["jobTypes"][number];
 type Country = Settings["search"]["countries"][number];
 type ResumeChoice = "upload" | "build" | "later";
 
-const STEPS = ["Welcome", "About you", "Your studies", "What you want", "Where to apply", "Your companies", "Connect AI", "Your resume", "Work authorization", "How to apply", "All set"] as const;
+const ALL_STEPS = ["Welcome", "About you", "Your studies", "What you want", "Where to apply", "Your companies", "Connect AI", "Your resume", "Work authorization", "How to apply", "All set"] as const;
 const AUTO = new Set(["greenhouse", "lever", "ashby", "workday"]);
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -52,13 +52,15 @@ export default function Setup() {
         setKeywords(settingsData.search.roleKeywords);
         setCountries(settingsData.search.countries);
       }
-      setAiOk(!!settingsData.llm.apiKey);
+      setAiOk(!!settingsData.llm.apiKey || !!settingsData.llm.managed);
       setLoaded(true);
     }, 0);
     return () => clearTimeout(t);
   }, [profileData, settingsData, loaded]);
 
   const major = MAJORS.find((m) => m.id === majorId)!;
+  // The AI step only appears when the site doesn't provide a shared key.
+  const STEPS = ALL_STEPS.filter((n) => !(n === "Connect AI" && settings?.llm.managed));
   const trackCompanies = useMemo(() => companiesForTracks(major, tracks.includes("everything") ? major.tracks.map((t) => t.id) : tracks), [major, tracks]);
   const chosenCompanies = companies ?? trackCompanies;
 

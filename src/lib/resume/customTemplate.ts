@@ -96,7 +96,7 @@ export async function createCustomTemplate(buf: Buffer, filename: string): Promi
     else if (/\{\{/.test(test)) lastError = "some placeholders are malformed or unknown";
     else {
       const t: CustomTemplate = { html, sourceName: filename, createdAt: new Date().toISOString() };
-      kvSet("customTemplate", t);
+      await kvSet("customTemplate", t);
       return t;
     }
   }

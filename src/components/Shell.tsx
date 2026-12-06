@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, Building2, FileText, Home, Inbox, KeyRound, ListChecks, Menu, Settings, Sparkles, UserRound, X } from "lucide-react";
+import { Briefcase, Building2, FileText, Home, Inbox, ListChecks, LogOut, Menu, Puzzle, Settings, Sparkles, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type React from "react";
@@ -9,7 +9,7 @@ import { useApi, useToasts } from "./hooks";
 import { cx } from "./ui";
 
 type Status = {
-  worker: { online: boolean; busy: boolean };
+  worker: { online: boolean; busy: boolean; hosted: boolean };
   needsYou: number;
   setup: { setupDone: boolean };
   mode: { autoApply: boolean; dryRun: boolean };
@@ -25,7 +25,7 @@ const SECONDARY = [
   { href: "/resume", label: "Resume", icon: FileText },
   { href: "/companies", label: "Companies", icon: Building2 },
   { href: "/profile", label: "Profile", icon: UserRound },
-  { href: "/accounts", label: "Accounts", icon: KeyRound },
+  { href: "/extension", label: "Extension", icon: Puzzle },
   { href: "/settings", label: "Settings", icon: Settings },
 ];
 
@@ -48,11 +48,11 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const { data } = useApi<Status>("/api/status", { poll: 6000 });
   const toasts = useToasts();
   const [moreOpen, setMoreOpen] = useState(false);
-  const inSetup = path.startsWith("/setup");
+  const inSetup = path.startsWith("/setup") || path.startsWith("/login");
 
   // First launch: walk through setup before anything else.
   useEffect(() => {
-    if (data && !data.setup.setupDone && !inSetup) router.replace("/setup");
+    if (data && !data.setup.setupDone && !inSetup && !path.startsWith("/resume/build")) router.replace("/setup");
   }, [data, inSetup, router]);
 
   // Close the mobile menu after navigating.
@@ -81,6 +81,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
     );
 
   const needs = data?.needsYou ?? 0;
+  const signOut = async () => {
+    await fetch("/api/auth/logout", { method: "POST" });
+    location.href = "/login";
+  };
   const navLink = (item: (typeof PRIMARY)[number] & { badge?: boolean }) => {
     const active = isActive(path, item.href);
     const Icon = item.icon;
@@ -107,10 +111,13 @@ export function Shell({ children }: { children: React.ReactNode }) {
         <nav className="space-y-0.5">{PRIMARY.map(navLink)}</nav>
         <div className="my-4 h-px bg-line" />
         <nav className="space-y-0.5">{SECONDARY.map(navLink)}</nav>
-        <div className="mt-auto rounded-xl bg-subtle px-3 py-2.5 text-xs text-muted">
+        <button onClick={signOut} className="mt-auto mb-2 flex items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted transition-colors hover:bg-subtle/70 hover:text-ink">
+          <LogOut className="size-[18px]" /> Sign out
+        </button>
+        <div className="rounded-xl bg-subtle px-3 py-2.5 text-xs text-muted">
           <div className="flex items-center gap-2">
             <span className={cx("size-2 rounded-full", data?.worker.online ? (data.worker.busy ? "animate-pulse bg-accent" : "bg-emerald-500") : "bg-faint")} />
-            {data?.worker.online ? (data.worker.busy ? "Working…" : "Ready") : "Worker offline"}
+            {data?.worker.busy ? "Working…" : data?.worker.online ? "Ready" : "Worker offline"}
           </div>
           {data && (
             <div className="mt-1">
@@ -166,7 +173,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
                 <X className="size-5" />
               </button>
             </div>
-            <div className="space-y-0.5 pb-3">{SECONDARY.map(navLink)}</div>
+            <div className="space-y-0.5 pb-3">
+              {SECONDARY.map(navLink)}
+              <button onClick={signOut} className="flex w-full items-center gap-3 rounded-xl px-3 py-2 text-sm text-muted">
+                <LogOut className="size-[18px]" /> Sign out
+              </button>
+            </div>
           </div>
         </div>
       )}

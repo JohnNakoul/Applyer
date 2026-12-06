@@ -13,6 +13,12 @@ const REMOTE = /remote|anywhere/i;
 
 const wordRe = (k: string) => new RegExp(`(^|[^a-z0-9])${k.toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}($|[^a-z0-9])`, "i");
 
+/** Cheap check used before storing a posting: does the title fit your roles at all? */
+export function titleMatches(title: string, s: Settings): boolean {
+  const t = title.toLowerCase();
+  return s.search.roleKeywords.some((k) => wordRe(k).test(t)) && !s.search.excludeKeywords.some((k) => wordRe(k).test(t));
+}
+
 export function matchJob(job: Job, company: Company | undefined, s: Settings): { ok: boolean; reason: string } {
   const title = job.title.toLowerCase();
 

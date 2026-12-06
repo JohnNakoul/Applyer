@@ -1,0 +1,102 @@
+import { createHash, createHmac, randomBytes, scrypt as scryptCb, timingSafeEqual } from "node:crypto";
+import { promisify } from "node:util";
+import { cookies } from "next/headers";
+import { get, run, runAs, sysGet, sysSet } from "./db";
+
+/**
+ * Accounts: email + password (scrypt), and a signed, httpOnly session cookie.
+ * The Chrome extension authenticates with a bearer token you create on the Extension page.
+ */
+
+const scrypt = promisify(scryptCb) as (pw: string, salt: Buffer, len: number) => Promise<Buffer>;
+export const SESSION_COOKIE = "applyer_session";
+const SESSION_DAYS = 30;
+
+export async function hashPassword(pw: string) {
+  const salt = randomBytes(16);
+  const hash = await scrypt(pw, salt, 64);
+  return `scrypt:${salt.toString("hex")}:${hash.toString("hex")}`;
+}
+export async function verifyPassword(pw: string, stored: string) {
+  const [, saltHex, hashHex] = stored.split(":");
+  if (!saltHex || !hashHex) return false;
+  const hash = await scrypt(pw, Buffer.from(saltHex, "hex"), 64);
+  return timingSafeEqual(hash, Buffer.from(hashHex, "hex"));
+}
+
+async function secret(): Promise<string> {
+  if (process.env.AUTH_SECRET) return process.env.AUTH_SECRET;
+  // Development fallback: a random secret kept in the database.
+  let s = await sysGet<string | null>("authSecret", null);
+  if (!s) {
+    s = randomBytes(32).toString("hex");
+    await sysSet("authSecret", s);
+  }
+  return s;
+}
+
+const b64 = (s: string) => Buffer.from(s).toString("base64url");
+const sign = (data: string, key: string) => createHmac("sha256", key).update(data).digest("base64url");
+
+export async function createSessionCookie(userId: number) {
+  const payload = b64(JSON.stringify({ uid: userId, exp: Date.now() + SESSION_DAYS * 864e5 }));
+  const value = `${payload}.${sign(payload, await secret())}`;
+  (await cookies()).set(SESSION_COOKIE, value, {
+    httpOnly: true,
+    sameSite: "lax",
+    secure: process.env.NODE_ENV === "production",
+    path: "/",
+    maxAge: SESSION_DAYS * 86400,
+  });
+}
+export async function clearSessionCookie() {
+  (await cookies()).delete(SESSION_COOKIE);
+}
+
+async function sessionUid(): Promise<number | null> {
+  const raw = (await cookies()).get(SESSION_COOKIE)?.value;
+  if (!raw) return null;
+  const [payload, sig] = raw.split(".");
+  if (!payload || !sig) return null;
+  const expected = sign(payload, await secret());
+  if (expected.length !== sig.length || !timingSafeEqual(Buffer.from(expected), Buffer.from(sig))) return null;
+  try {
+    const { uid, exp } = JSON.parse(Buffer.from(payload, "base64url").toString()) as { uid: number; exp: number };
+    return exp > Date.now() ? uid : null;
+  } catch {
+    return null;
+  }
+}
+
+const tokenHash = (t: string) => createHash("sha256").update(t).digest("hex");
+
+export async function createExtensionToken(userId: number) {
+  const token = `apx_${randomBytes(24).toString("base64url")}`;
+  await run("INSERT INTO extension_tokens(token_hash, user_id) VALUES(?, ?)", tokenHash(token), userId);
+  return token;
+}
+
+async function bearerUid(req: Request): Promise<number | null> {
+  const h = req.headers.get("authorization") || "";
+  const m = h.match(/^Bearer\s+(apx_[\w-]+)$/);
+  if (!m) return null;
+  const row = await get<{ user_id: number }>("SELECT user_id FROM extension_tokens WHERE token_hash = ?", tokenHash(m[1]));
+  if (!row) return null;
+  await run("UPDATE extension_tokens SET last_used_at = now() WHERE token_hash = ?", tokenHash(m[1]));
+  return row.user_id;
+}
+
+export async function currentUserId(req?: Request): Promise<number | null> {
+  return (req ? await bearerUid(req) : null) ?? (await sessionUid());
+}
+
+type Handler<C> = (req: Request, ctx: C) => Promise<Response>;
+
+/** Wrap an API route: 401 when signed out, otherwise run as that user. */
+export function withUser<C = unknown>(handler: Handler<C>): Handler<C> {
+  return async (req, ctx) => {
+    const id = await currentUserId(req);
+    if (!id) return Response.json({ error: "Please sign in." }, { status: 401 });
+    return runAs(id, () => handler(req, ctx));
+  };
+}

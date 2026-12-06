@@ -99,7 +99,7 @@ export type Settings = {
   /** First-launch setup finished. */
   setupDone: boolean;
   career: { onboarded: boolean; major: string; customMajor?: string; tracks: string[] };
-  llm: { provider: LlmProvider; apiKey: string; model: string; baseURL?: string };
+  llm: { provider: LlmProvider; apiKey: string; model: string; baseURL?: string; /** Set by the server (shared key). */ managed?: boolean };
   search: {
     roleKeywords: string[];
     excludeKeywords: string[];
@@ -110,7 +110,7 @@ export type Settings = {
     companyScope: "selected" | "all";
     sources: { simplifyInternships: boolean; simplifyNewGrad: boolean; companyBoards: boolean; adzuna: boolean; portals: boolean; linkedin: boolean };
     /** Free API key from developer.adzuna.com: broad US/Canada job search across all fields. */
-    adzuna: { appId: string; appKey: string };
+    adzuna: { appId: string; appKey: string; managed?: boolean };
     requireNoSponsorshipIssue: boolean;
   };
   tailoring: {

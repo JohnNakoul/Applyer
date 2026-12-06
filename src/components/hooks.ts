@@ -12,6 +12,10 @@ export function useApi<T>(url: string | null, opts: { poll?: number } = {}) {
     if (!url) return;
     try {
       const r = await fetch(url, { cache: "no-store" });
+      if (r.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
+        location.href = "/login";
+        return;
+      }
       const j = await r.json();
       if (!r.ok) throw new Error(j.error || r.statusText);
       setData(j);
@@ -41,6 +45,7 @@ export async function send<T = unknown>(url: string, method: "POST" | "PUT" | "D
     headers: body instanceof FormData ? undefined : { "content-type": "application/json" },
     body: body instanceof FormData ? body : body !== undefined ? JSON.stringify(body) : undefined,
   });
+  if (r.status === 401 && typeof window !== "undefined") location.href = "/login";
   const j = await r.json().catch(() => ({}));
   if (!r.ok) throw new Error((j as { error?: string }).error || r.statusText);
   return j as T;

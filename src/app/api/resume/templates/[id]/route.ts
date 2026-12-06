@@ -1,5 +1,7 @@
 import { bad, dynamic } from "@/lib/api";
+import { withUser } from "@/lib/auth";
 import { renderBrowser } from "@/lib/browser";
+import { withFonts } from "@/lib/resume/fonts";
 import { mainResume } from "@/lib/resume/tailor";
 import { getCustomTemplate } from "@/lib/resume/customTemplate";
 import { renderTemplate, TEMPLATES, type TemplateId } from "@/lib/resume/templates";
@@ -22,23 +24,26 @@ const SAMPLE: TailoredResume = {
 const SAMPLE_PROFILE = { firstName: "Alex", lastName: "Morgan", email: "alex@example.com", phone: "+1 555 010 0100", address: { city: "Toronto", region: "ON", country: "Canada" }, links: { linkedin: "linkedin.com/in/alexm", github: "github.com/alexm" } } as Profile;
 
 /** PNG thumbnail of a template, using your own resume when you have one. */
-export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+export const maxDuration = 30;
+
+export const GET = withUser<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
   await dynamic();
   const raw = (await params).id;
   // "yours" = your uploaded template ("/custom" is the upload endpoint).
   const id = (raw === "yours" ? "custom" : raw) as TemplateId;
-  const custom = id === "custom" ? getCustomTemplate() : null;
+  const custom = id === "custom" ? await getCustomTemplate() : null;
+  const s = await getSettings();
   if (!TEMPLATES.some((t) => t.id === id) && !custom) return bad("Unknown template", 404);
-  const accent = new URL(req.url).searchParams.get("accent") || getSettings().resumeTemplate.accent;
-  const bank = getBank();
+  const accent = new URL(req.url).searchParams.get("accent") || s.resumeTemplate.accent;
+  const bank = await getBank();
   const mine = bank.items.length > 0;
-  const html = renderTemplate({ id, accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#2b59c3", customHtml: custom?.html }, mine ? mainResume(bank, getSettings().tailoring) : SAMPLE, mine ? getProfile() : SAMPLE_PROFILE);
+  const html = renderTemplate({ id, accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#2b59c3", customHtml: custom?.html }, mine ? mainResume(bank, s.tailoring) : SAMPLE, mine ? await getProfile() : SAMPLE_PROFILE);
   const page = await (await renderBrowser()).newPage({ viewport: { width: 816, height: 1056 }, deviceScaleFactor: 1 });
   try {
-    await page.setContent(`<div style="padding:48px 52px">${html}</div>`);
+    await page.setContent(withFonts(`<div style="padding:48px 52px">${html}</div>`));
     const png = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: 816, height: 1056 } });
     return new Response(new Uint8Array(png), { headers: { "content-type": "image/png", "cache-control": "no-store" } });
   } finally {
     await page.close();
   }
-}
+});

@@ -109,30 +109,48 @@ function deepMerge<T>(base: T, over: unknown): T {
   return out as T;
 }
 
-export const getSettings = (): Settings => deepMerge(DEFAULT_SETTINGS, kvGet("settings", {}));
-export const saveSettings = (s: Settings) => kvSet("settings", s);
-export const getProfile = (): Profile => deepMerge(DEFAULT_PROFILE, kvGet("profile", {}));
+/**
+ * Server-managed values (Vercel / GitHub secrets) override per-user settings:
+ *  - GEMINI_API_KEY: one shared AI key for every account
+ *  - ADZUNA_APP_ID / ADZUNA_APP_KEY: shared Adzuna access
+ * The browser always runs headless on the server.
+ */
+function applyServerOverrides(s: Settings): Settings {
+  if (process.env.GEMINI_API_KEY) s.llm = { provider: "gemini", apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || "gemini-flash-latest", managed: true };
+  if (process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY) s.search.adzuna = { appId: process.env.ADZUNA_APP_ID, appKey: process.env.ADZUNA_APP_KEY, managed: true };
+  if (!process.env.APPLYER_SHOW_BROWSER) s.apply.headless = true;
+  return s;
+}
+
+export const getSettings = async (): Promise<Settings> => applyServerOverrides(deepMerge(DEFAULT_SETTINGS, await kvGet("settings", {})));
+export const saveSettings = async (s: Settings) => {
+  const copy = structuredClone(s);
+  if (copy.llm.managed) copy.llm = { ...DEFAULT_SETTINGS.llm };
+  if (copy.search.adzuna.managed) copy.search.adzuna = { appId: "", appKey: "" };
+  await kvSet("settings", copy);
+};
+export const getProfile = async (): Promise<Profile> => deepMerge(DEFAULT_PROFILE, await kvGet("profile", {}));
 export const saveProfile = (p: Profile) => kvSet("profile", p);
-export const getBank = (): ResumeBank => deepMerge(EMPTY_BANK, kvGet("bank", {}));
+export const getBank = async (): Promise<ResumeBank> => deepMerge(EMPTY_BANK, await kvGet("bank", {}));
 export const saveBank = (b: ResumeBank) => kvSet("bank", b);
 
-/** Hide secrets before sending settings to the browser UI. */
+/** Hide secrets before sending settings to the browser. */
 export function redactSettings(s: Settings): Settings {
   return {
     ...s,
-    llm: { ...s.llm, apiKey: s.llm.apiKey ? "••••" + s.llm.apiKey.slice(-4) : "" },
+    llm: { ...s.llm, apiKey: s.llm.managed ? "" : s.llm.apiKey ? "••••" + s.llm.apiKey.slice(-4) : "" },
     search: { ...s.search, adzuna: { ...s.search.adzuna, appKey: s.search.adzuna.appKey ? "••••••••" : "" } },
     notifications: { ...s.notifications, gmailAppPassword: s.notifications.gmailAppPassword ? "••••••••" : "" },
   };
 }
 
-/** Merge settings from the UI, keeping existing secrets when the redacted placeholder comes back. */
-export function mergeIncomingSettings(incoming: Settings): Settings {
-  const cur = getSettings();
+/** Merge settings from the browser, keeping existing secrets when the redacted placeholder comes back. */
+export async function mergeIncomingSettings(incoming: Settings): Promise<Settings> {
+  const cur = await getSettings();
   const next = deepMerge(cur, incoming);
   if (!incoming.llm?.apiKey || incoming.llm.apiKey.startsWith("••••")) next.llm.apiKey = cur.llm.apiKey;
   if (!incoming.notifications?.gmailAppPassword || incoming.notifications.gmailAppPassword.startsWith("••"))
     next.notifications.gmailAppPassword = cur.notifications.gmailAppPassword;
   if (!incoming.search?.adzuna?.appKey || incoming.search.adzuna.appKey.startsWith("••")) next.search.adzuna.appKey = cur.search.adzuna.appKey;
-  return next;
+  return applyServerOverrides(next);
 }

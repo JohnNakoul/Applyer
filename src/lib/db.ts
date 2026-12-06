@@ -1,176 +1,212 @@
-import { DatabaseSync } from "node:sqlite";
-import { DB_PATH } from "./paths";
-import { COMPANY_SEED } from "./companySeed";
+import { AsyncLocalStorage } from "node:async_hooks";
+import postgres from "postgres";
+import { COMPANY_SEED, type CompanySeed } from "./companySeed";
 
+/**
+ * Postgres data layer (Neon in production; a local embedded Postgres in development).
+ *
+ * Everything per-person is keyed by user_id. The current user is carried implicitly with
+ * AsyncLocalStorage: API routes run inside `runAs(userId, …)` after checking the session,
+ * and the worker does the same for each user it processes.
+ */
+
+const SCHEMA_VERSION = "3";
 const SCHEMA = `
-PRAGMA journal_mode = WAL;
-PRAGMA busy_timeout = 5000;
-
-CREATE TABLE IF NOT EXISTS kv (
-  key TEXT PRIMARY KEY,
-  value TEXT NOT NULL
+CREATE TABLE IF NOT EXISTS users (
+  id SERIAL PRIMARY KEY,
+  email TEXT UNIQUE NOT NULL,
+  password_hash TEXT NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
+CREATE TABLE IF NOT EXISTS user_kv (
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  key TEXT NOT NULL,
+  value TEXT NOT NULL,
+  PRIMARY KEY (user_id, key)
+);
+CREATE TABLE IF NOT EXISTS system_kv (key TEXT PRIMARY KEY, value TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS companies (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
   name TEXT NOT NULL,
-  ats TEXT NOT NULL,              -- greenhouse | lever | ashby | workday | custom
-  board TEXT,                     -- board token / company slug (greenhouse, lever, ashby)
-  workday_host TEXT,              -- e.g. nvidia.wd5.myworkdayjobs.com
-  workday_tenant TEXT,
-  workday_site TEXT,
-  careers_url TEXT,
-  enabled INTEGER NOT NULL DEFAULT 1,
-  limit_count INTEGER,            -- max applications per window (e.g. Google: 3)
-  limit_window_days INTEGER,      -- window length (e.g. 30)
-  require_confirmation INTEGER NOT NULL DEFAULT 0,
-  aliases TEXT,                   -- JSON array of alternate names (for matching aggregator listings)
-  verified INTEGER NOT NULL DEFAULT 0,
-  last_fetched_at TEXT,
-  last_error TEXT,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  ats TEXT NOT NULL,
+  board TEXT, workday_host TEXT, workday_tenant TEXT, workday_site TEXT, careers_url TEXT,
+  enabled INT NOT NULL DEFAULT 1,
+  limit_count INT, limit_window_days INT,
+  require_confirmation INT NOT NULL DEFAULT 0,
+  aliases TEXT,
+  verified INT NOT NULL DEFAULT 0,
+  last_fetched_at TIMESTAMPTZ, last_error TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
+CREATE INDEX IF NOT EXISTS companies_user ON companies(user_id);
 CREATE TABLE IF NOT EXISTS jobs (
-  id TEXT PRIMARY KEY,            -- source:externalId
-  source TEXT NOT NULL,           -- simplify-intern | simplify-newgrad | greenhouse | lever | ashby | workday
-  company_id INTEGER,
+  id TEXT PRIMARY KEY,
+  source TEXT NOT NULL,
   company_name TEXT NOT NULL,
   title TEXT NOT NULL,
   location TEXT,
   url TEXT NOT NULL,
   ats TEXT,
-  job_type TEXT,                  -- intern | new_grad | other
+  job_type TEXT,
   description TEXT,
   sponsorship TEXT,
-  posted_at TEXT,
-  discovered_at TEXT NOT NULL DEFAULT (datetime('now')),
-  status TEXT NOT NULL DEFAULT 'new',   -- new | matched | ignored
-  match_reason TEXT
+  posted_at TIMESTAMPTZ,
+  discovered_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-CREATE INDEX IF NOT EXISTS jobs_status ON jobs(status);
 CREATE INDEX IF NOT EXISTS jobs_url ON jobs(url);
-
+CREATE TABLE IF NOT EXISTS user_jobs (
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  job_id TEXT NOT NULL REFERENCES jobs(id) ON DELETE CASCADE,
+  company_id INT,
+  status TEXT NOT NULL DEFAULT 'new',
+  match_reason TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, job_id)
+);
+CREATE INDEX IF NOT EXISTS user_jobs_status ON user_jobs(user_id, status);
 CREATE TABLE IF NOT EXISTS applications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  job_id TEXT NOT NULL UNIQUE,
-  company_id INTEGER,
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  job_id TEXT NOT NULL,
+  company_id INT,
   company_name TEXT NOT NULL,
   title TEXT NOT NULL,
   url TEXT NOT NULL,
   status TEXT NOT NULL,
-  -- awaiting_confirmation | queued | processing | applied | dry_run | ready_manual
-  -- | manual_required | failed | declined | skipped
-  resume_pdf TEXT,
-  resume_tex TEXT,
-  resume_json TEXT,
-  ats_score INTEGER,
-  ats_report TEXT,
-  answers TEXT,
-  error TEXT,
-  screenshot TEXT,
-  attempts INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now')),
-  updated_at TEXT NOT NULL DEFAULT (datetime('now')),
-  applied_at TEXT
+  resume_pdf TEXT, resume_tex TEXT, resume_json TEXT,
+  ats_score INT, ats_report TEXT,
+  answers TEXT, error TEXT, screenshot TEXT,
+  attempts INT NOT NULL DEFAULT 0,
+  approved INT NOT NULL DEFAULT 0,
+  cover_letter TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  applied_at TIMESTAMPTZ,
+  UNIQUE (user_id, job_id)
 );
-CREATE INDEX IF NOT EXISTS apps_status ON applications(status);
-
+CREATE INDEX IF NOT EXISTS apps_user_status ON applications(user_id, status);
 CREATE TABLE IF NOT EXISTS notifications (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  kind TEXT NOT NULL,             -- confirm | manual | applied | failed | info
-  title TEXT NOT NULL,
-  body TEXT,
-  link TEXT,
-  application_id INTEGER,
-  read INTEGER NOT NULL DEFAULT 0,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  kind TEXT NOT NULL, title TEXT NOT NULL, body TEXT, link TEXT,
+  application_id INT,
+  read INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
 CREATE TABLE IF NOT EXISTS logs (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  id SERIAL PRIMARY KEY,
+  user_id INT,
   level TEXT NOT NULL,
   message TEXT NOT NULL,
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
-
+CREATE INDEX IF NOT EXISTS logs_user ON logs(user_id, id);
 CREATE TABLE IF NOT EXISTS commands (
-  id INTEGER PRIMARY KEY AUTOINCREMENT,
-  type TEXT NOT NULL,             -- run_cycle | process_application | verify_company
+  id SERIAL PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  type TEXT NOT NULL,
   payload TEXT,
   status TEXT NOT NULL DEFAULT 'pending',
-  created_at TEXT NOT NULL DEFAULT (datetime('now'))
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+CREATE TABLE IF NOT EXISTS files (
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  path TEXT NOT NULL,
+  mime TEXT NOT NULL,
+  data BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  PRIMARY KEY (user_id, path)
+);
+CREATE TABLE IF NOT EXISTS extension_tokens (
+  token_hash TEXT PRIMARY KEY,
+  user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT now(),
+  last_used_at TIMESTAMPTZ
 );
 `;
 
-const g = globalThis as unknown as { __applyerDb?: DatabaseSync };
+type Sql = ReturnType<typeof postgres>;
+const g = globalThis as unknown as { __sql?: Sql; __schema?: Promise<void> };
 
-export function db(): DatabaseSync {
-  if (!g.__applyerDb) {
-    const d = new DatabaseSync(DB_PATH);
-    d.exec(SCHEMA);
-    // Additive migrations for databases created by earlier versions.
-    for (const sql of [
-      "ALTER TABLE applications ADD COLUMN approved INTEGER NOT NULL DEFAULT 0",
-      "ALTER TABLE applications ADD COLUMN cover_letter TEXT",
-    ]) {
+function client(): Sql {
+  if (!g.__sql) {
+    const url = process.env.DATABASE_URL;
+    if (!url) throw new Error("DATABASE_URL is not set. See README → Setup.");
+    // The embedded dev database (npm run db) handles one connection at a time, so share it politely.
+    const embedded = /@(localhost|127\.0\.0\.1):5433\//.test(url);
+    g.__sql = postgres(url, {
+      max: process.env.VERCEL || embedded ? 1 : 5,
+      idle_timeout: embedded ? 1 : 20,
+      prepare: false, // works with connection poolers (Neon) and the local dev server
+      onnotice: () => {},
+      types: {
+        // COUNT(*) and other int8 / numeric results come back as plain numbers.
+        bigint: { to: 20, from: [20, 1700], serialize: (x: number) => String(x), parse: (x: string) => Number(x) },
+      },
+    });
+  }
+  return g.__sql;
+}
+
+async function ensureSchema() {
+  if (!g.__schema) {
+    g.__schema = (async () => {
+      const sql = client();
       try {
-        d.exec(sql);
+        const r = await sql.unsafe("SELECT value FROM system_kv WHERE key = 'schema'");
+        if (r[0]?.value === SCHEMA_VERSION) return;
       } catch {
-        /* column already exists */
+        /* first run */
       }
-    }
-    // Config fixes learned from live checks (Dec 2026).
-    d.exec(`UPDATE companies SET ats = 'custom', workday_host = NULL, workday_tenant = NULL, workday_site = NULL,
-              careers_url = 'https://careers.amd.com/careers-home/jobs', last_error = NULL WHERE name = 'AMD' AND ats = 'workday'`);
-    d.exec("UPDATE companies SET verified = 1 WHERE name = 'NVIDIA' AND ats = 'workday'");
-    g.__applyerDb = d;
-    seedCompaniesIfEmpty(d);
+      await sql.unsafe(SCHEMA);
+      await sql.unsafe("INSERT INTO system_kv(key, value) VALUES('schema', $1) ON CONFLICT (key) DO UPDATE SET value = excluded.value", [SCHEMA_VERSION]);
+    })().catch((e) => {
+      g.__schema = undefined;
+      throw e;
+    });
   }
-  return g.__applyerDb;
+  return g.__schema;
 }
 
-function seedCompaniesIfEmpty(d: DatabaseSync) {
-  const n = d.prepare("SELECT COUNT(*) AS n FROM companies").get() as { n: number };
-  if (n.n > 0) return;
-  const ins = d.prepare(
-    `INSERT INTO companies(name, ats, board, workday_host, workday_tenant, workday_site, careers_url,
-       enabled, limit_count, limit_window_days, require_confirmation, aliases, verified)
-     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`,
-  );
-  for (const c of COMPANY_SEED) {
-    ins.run(
-      c.name,
-      c.ats,
-      c.board ?? null,
-      c.workday?.host ?? null,
-      c.workday?.tenant ?? null,
-      c.workday?.site ?? null,
-      c.careersUrl ?? null,
-      c.enabled === false ? 0 : 1,
-      c.limit?.count ?? null,
-      c.limit?.windowDays ?? null,
-      c.requireConfirmation ? 1 : 0,
-      JSON.stringify(c.aliases ?? []),
-      c.verified ? 1 : 0,
-    );
-  }
+/** Queries are written with `?` placeholders; they become $1, $2… for Postgres. */
+function toPg(text: string) {
+  let i = 0;
+  return text.replace(/\?/g, () => `$${++i}`);
+}
+const norm = (params: unknown[]) => params.map((p) => (p === undefined ? null : p)) as never[];
+
+export async function all<T = Record<string, unknown>>(text: string, ...params: unknown[]): Promise<T[]> {
+  await ensureSchema();
+  return (await client().unsafe(toPg(text), norm(params))) as unknown as T[];
+}
+export async function get<T = Record<string, unknown>>(text: string, ...params: unknown[]): Promise<T | undefined> {
+  return (await all<T>(text, ...params))[0];
+}
+export async function run(text: string, ...params: unknown[]): Promise<{ count: number; rows: Record<string, unknown>[] }> {
+  await ensureSchema();
+  const r = await client().unsafe(toPg(text), norm(params));
+  return { count: r.count, rows: r as unknown as Record<string, unknown>[] };
 }
 
-type Row = Record<string, unknown>;
+// ---------------------------------------------------------------- current user
 
-export function all<T = Row>(sql: string, ...params: unknown[]): T[] {
-  return db().prepare(sql).all(...(params as never[])) as T[];
-}
-export function get<T = Row>(sql: string, ...params: unknown[]): T | undefined {
-  return db().prepare(sql).get(...(params as never[])) as T | undefined;
-}
-export function run(sql: string, ...params: unknown[]) {
-  return db().prepare(sql).run(...(params as never[]));
-}
+const als = new AsyncLocalStorage<{ userId: number }>();
 
-export function kvGet<T>(key: string, fallback: T): T {
-  const r = get<{ value: string }>("SELECT value FROM kv WHERE key = ?", key);
+export function runAs<T>(userId: number, fn: () => Promise<T>): Promise<T> {
+  return als.run({ userId }, fn);
+}
+export function uid(): number {
+  const s = als.getStore();
+  if (!s) throw new Error("No signed-in user for this operation.");
+  return s.userId;
+}
+export const currentUid = () => als.getStore()?.userId ?? null;
+
+// ---------------------------------------------------------------- key/value
+
+export async function kvGet<T>(key: string, fallback: T): Promise<T> {
+  const r = await get<{ value: string }>("SELECT value FROM user_kv WHERE user_id = ? AND key = ?", uid(), key);
   if (!r) return fallback;
   try {
     return JSON.parse(r.value) as T;
@@ -178,22 +214,88 @@ export function kvGet<T>(key: string, fallback: T): T {
     return fallback;
   }
 }
-export function kvSet(key: string, value: unknown) {
-  run(
-    "INSERT INTO kv(key, value) VALUES(?, ?) ON CONFLICT(key) DO UPDATE SET value = excluded.value",
+export async function kvSet(key: string, value: unknown) {
+  await run(
+    "INSERT INTO user_kv(user_id, key, value) VALUES(?, ?, ?) ON CONFLICT (user_id, key) DO UPDATE SET value = excluded.value",
+    uid(),
     key,
     JSON.stringify(value),
   );
 }
+export async function sysGet<T>(key: string, fallback: T): Promise<T> {
+  const r = await get<{ value: string }>("SELECT value FROM system_kv WHERE key = ?", key);
+  return r ? (JSON.parse(r.value) as T) : fallback;
+}
+export async function sysSet(key: string, value: unknown) {
+  await run("INSERT INTO system_kv(key, value) VALUES(?, ?) ON CONFLICT (key) DO UPDATE SET value = excluded.value", key, JSON.stringify(value));
+}
 
-export function log(level: "info" | "warn" | "error", message: string) {
-  try {
-    run("INSERT INTO logs(level, message) VALUES(?, ?)", level, message.slice(0, 2000));
-    run("DELETE FROM logs WHERE id < (SELECT MAX(id) - 2000 FROM logs)");
-  } catch {
-    /* logging must never throw */
-  }
+// ---------------------------------------------------------------- files (stored in the database)
+
+export async function saveFile(path: string, data: Buffer | Uint8Array, mime: string) {
+  await run(
+    "INSERT INTO files(user_id, path, mime, data) VALUES(?, ?, ?, ?) ON CONFLICT (user_id, path) DO UPDATE SET mime = excluded.mime, data = excluded.data, created_at = now()",
+    uid(),
+    path,
+    mime,
+    Buffer.from(data),
+  );
+}
+export async function readFile(path: string): Promise<{ data: Buffer; mime: string } | undefined> {
+  return get<{ data: Buffer; mime: string }>("SELECT data, mime FROM files WHERE user_id = ? AND path = ?", uid(), path);
+}
+
+// ---------------------------------------------------------------- logging
+
+export async function log(level: "info" | "warn" | "error", message: string) {
   const line = `[${new Date().toISOString()}] ${level.toUpperCase()} ${message}`;
   if (level === "error") console.error(line);
   else console.log(line);
+  try {
+    await run("INSERT INTO logs(user_id, level, message) VALUES(?, ?, ?)", currentUid(), level, message.slice(0, 2000));
+  } catch {
+    /* logging must never throw */
+  }
+}
+
+// ---------------------------------------------------------------- new users
+
+export async function insertCompany(c: CompanySeed, enabled = true) {
+  await run(
+    `INSERT INTO companies(user_id, name, ats, board, workday_host, workday_tenant, workday_site, careers_url, enabled, limit_count, limit_window_days, require_confirmation, aliases, verified)
+     VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+    uid(),
+    c.name,
+    c.ats,
+    c.board ?? null,
+    c.workday?.host ?? null,
+    c.workday?.tenant ?? null,
+    c.workday?.site ?? null,
+    c.careersUrl ?? null,
+    enabled && c.enabled !== false ? 1 : 0,
+    c.limit?.count ?? null,
+    c.limit?.windowDays ?? null,
+    c.requireConfirmation ? 1 : 0,
+    JSON.stringify(c.aliases ?? []),
+    c.verified ? 1 : 0,
+  );
+}
+
+/** Give a brand-new account the default company list. */
+export async function seedCompaniesIfEmpty() {
+  const n = await get<{ n: number }>("SELECT COUNT(*) AS n FROM companies WHERE user_id = ?", uid());
+  if ((n?.n ?? 0) > 0) return;
+  for (const c of COMPANY_SEED) await insertCompany(c);
+}
+
+/** Multi-row INSERT in chunks. `suffix` is e.g. "ON CONFLICT DO NOTHING RETURNING id". */
+export async function insertMany(table: string, cols: string[], rows: unknown[][], suffix = "ON CONFLICT DO NOTHING"): Promise<Record<string, unknown>[]> {
+  const out: Record<string, unknown>[] = [];
+  for (let i = 0; i < rows.length; i += 200) {
+    const chunk = rows.slice(i, i + 200);
+    const values = chunk.map((r) => `(${r.map(() => "?").join(",")})`).join(",");
+    const res = await run(`INSERT INTO ${table}(${cols.join(",")}) VALUES ${values} ${suffix}`, ...chunk.flat());
+    out.push(...res.rows);
+  }
+  return out;
 }

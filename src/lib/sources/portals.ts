@@ -113,7 +113,7 @@ export async function fetchPortals(s: Settings, selected: Set<string>): Promise<
     try {
       for (const j of await fetchAmazon(s)) out.set(j.id, j);
     } catch (e) {
-      log("warn", `Amazon search failed: ${e}`);
+      await log("warn", `Amazon search failed: ${e}`);
     }
   }
   const todo = PORTALS.filter((p) => selected.has(p.company));
@@ -137,13 +137,13 @@ export async function fetchPortals(s: Settings, selected: Set<string>): Promise<
             out.set(id, { id, source: "portal", companyName: p.company, title: r.title, location: r.location, url });
           }
         } catch (e) {
-          log("warn", `${p.company} careers search failed: ${String(e).split("\n")[0]}`);
+          await log("warn", `${p.company} careers search failed: ${String(e).split("\n")[0]}`);
         } finally {
           await page.close();
         }
         await sleep(1500);
       }
-      log("info", `${p.company} careers: ${found} postings read.`);
+      await log("info", `${p.company} careers: ${found} postings read.`);
     }
   } finally {
     await ctx.close();

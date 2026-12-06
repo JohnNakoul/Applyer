@@ -1,0 +1,36 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <link rel="stylesheet" href="popup.css" />
+  </head>
+  <body>
+    <header>
+      <span class="logo">✦</span>
+      <strong>Applyer</strong>
+      <span id="who" class="muted"></span>
+    </header>
+
+    <section id="connect" hidden>
+      <p class="muted">Connect the extension to your Applyer account. On the Applyer website, open <b>Extension</b> and click <b>Create a token</b>.</p>
+      <label>Applyer website<input id="site" placeholder="https://your-applyer.vercel.app" /></label>
+      <label>Token<input id="token" placeholder="apx_…" /></label>
+      <button id="save" class="primary">Connect</button>
+      <p id="connectError" class="error"></p>
+    </section>
+
+    <section id="main" hidden>
+      <div class="card">
+        <div class="big" id="count">–</div>
+        <div class="muted" id="countLabel">waiting for your browser</div>
+        <div id="practice" class="pill" hidden>Practice mode: nothing gets submitted</div>
+      </div>
+      <button id="start" class="primary">Apply to my queue</button>
+      <button id="stop" hidden>Stop</button>
+      <button id="linkedin">Find LinkedIn jobs</button>
+      <ol id="log"></ol>
+      <footer><a href="#" id="open">Open Applyer</a> · <a href="#" id="disconnect">Disconnect</a></footer>
+    </section>
+    <script src="popup.js"></script>
+  </body>
+</html>

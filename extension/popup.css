@@ -1,0 +1,140 @@
+:root {
+  color-scheme: light dark;
+  --bg: #f7f7f5;
+  --surface: #fff;
+  --line: #e7e6e2;
+  --ink: #191918;
+  --muted: #6b6a65;
+  --accent: #2f6bf2;
+}
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #111112;
+    --surface: #19191b;
+    --line: #2b2b2f;
+    --ink: #f1f0ec;
+    --muted: #a3a29c;
+    --accent: #5b8cff;
+  }
+}
+* {
+  box-sizing: border-box;
+}
+body {
+  width: 340px;
+  margin: 0;
+  padding: 14px;
+  background: var(--bg);
+  color: var(--ink);
+  font: 13px/1.45 system-ui, -apple-system, "Segoe UI", sans-serif;
+}
+header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+.logo {
+  display: inline-flex;
+  width: 26px;
+  height: 26px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 8px;
+  background: var(--ink);
+  color: var(--bg);
+}
+#who {
+  margin-left: auto;
+  font-size: 12px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  max-width: 160px;
+}
+.muted {
+  color: var(--muted);
+}
+.error {
+  color: #e11d48;
+  min-height: 1em;
+}
+label {
+  display: block;
+  margin: 10px 0;
+  font-weight: 500;
+}
+input {
+  display: block;
+  width: 100%;
+  margin-top: 5px;
+  padding: 8px 10px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+}
+button {
+  display: block;
+  width: 100%;
+  margin-top: 8px;
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 500;
+  cursor: pointer;
+}
+button.primary {
+  background: var(--ink);
+  color: var(--bg);
+  border-color: var(--ink);
+}
+button:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.card {
+  padding: 14px;
+  border: 1px solid var(--line);
+  border-radius: 14px;
+  background: var(--surface);
+  text-align: center;
+}
+.big {
+  font-size: 28px;
+  font-weight: 600;
+}
+.pill {
+  display: inline-block;
+  margin-top: 8px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: rgba(139, 92, 246, 0.12);
+  color: #7c3aed;
+  font-size: 11px;
+}
+#log {
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+  max-height: 180px;
+  overflow-y: auto;
+}
+#log li {
+  padding: 5px 0;
+  border-top: 1px solid var(--line);
+  font-size: 12px;
+}
+footer {
+  margin-top: 12px;
+  text-align: center;
+  font-size: 12px;
+}
+a {
+  color: var(--accent);
+  text-decoration: none;
+}

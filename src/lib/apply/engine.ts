@@ -23,8 +23,8 @@ const CONFIRM_RE =
 const VERIFY_EMAIL_RE = /(verification|security) code|enter the code (we )?sent|check your email to (verify|confirm)/i;
 
 async function shot(page: Page, appId: number, tag: string): Promise<string> {
-  const file = `app-${appId}-${tag}-${Date.now()}.png`;
-  await page.screenshot({ path: path.join(SCREENSHOT_DIR, file), fullPage: true }).catch(() => {});
+  const file = `app-${appId}-${tag}-${Date.now()}.jpg`;
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, file), fullPage: true, type: "jpeg", quality: 60 }).catch(() => {});
   return `screenshots/${file}`;
 }
 
@@ -167,10 +167,7 @@ export async function applyToJob(
       const { workdayFlow } = await import("./workday");
       return await workdayFlow(page, ctx, s, appId, answers);
     }
-    if (ats === "linkedin") {
-      const { linkedinFlow } = await import("./linkedin");
-      return await linkedinFlow(page, ctx, s, appId, answers);
-    }
+    if (ats === "linkedin") throw new NeedsHuman("LinkedIn applications are sent from your browser with the Applyer Chrome extension.");
     if (ats === "portal" || ats === "other") {
       const { multiStepFlow } = await import("./multistep");
       return await multiStepFlow(page, ctx, s, appId, answers, { portal: ats === "portal" });

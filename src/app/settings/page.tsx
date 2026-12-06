@@ -213,6 +213,9 @@ export default function SettingsPage() {
           </div>
         </Card>
 
+        {s.llm.managed ? (
+          <Card title="AI" description="Applyer's AI is provided by this site. Nothing to set up." />
+        ) : (
         <Card title="AI provider" description="Reads your resume, tailors it and answers application questions.">
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="Provider">
@@ -265,14 +268,15 @@ export default function SettingsPage() {
             Test connection
           </Button>
         </Card>
+        )}
 
         <Card title="Email notifications" description="Get an email when Applyer needs you, with the tailored resume attached.">
           <Toggle checked={s.notifications.emailEnabled} onChange={(v) => up((x) => (x.notifications.emailEnabled = v))} label="Send me emails" />
           <div className={cx("mt-6 space-y-5", !s.notifications.emailEnabled && "pointer-events-none opacity-45")}>
-            <div className="grid gap-4 md:grid-cols-3">
-              <Field label="Send to"><Input type="email" value={s.notifications.to} onChange={(e) => up((x) => (x.notifications.to = e.target.value))} placeholder="you@example.com" /></Field>
-              <Field label="Gmail address (sender)"><Input type="email" value={s.notifications.gmailUser} onChange={(e) => up((x) => (x.notifications.gmailUser = e.target.value))} /></Field>
-              <Field label="Gmail app password" hint="Google Account → Security → App passwords"><Input type="password" value={s.notifications.gmailAppPassword} onChange={(e) => up((x) => (x.notifications.gmailAppPassword = e.target.value))} autoComplete="off" /></Field>
+            <div className="max-w-sm">
+              <Field label="Send to" hint="Leave empty to use your account email.">
+                <Input type="email" value={s.notifications.to} onChange={(e) => up((x) => (x.notifications.to = e.target.value))} placeholder="you@example.com" />
+              </Field>
             </div>
             <div className="grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
               <Toggle checked={s.notifications.onConfirm} onChange={(v) => up((x) => (x.notifications.onConfirm = v))} label="Approvals" />

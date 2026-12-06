@@ -1,12 +1,13 @@
-import fs from "node:fs";
 import path from "node:path";
 import { bad, json } from "@/lib/api";
-import { UPLOAD_DIR } from "@/lib/paths";
+import { withUser } from "@/lib/auth";
 import { extractItems, extractText, structureResume } from "@/lib/resume/import";
 import { getBank, getProfile, saveBank, saveProfile } from "@/lib/store";
 
 /** mode=replace: import a full resume as the new bank. mode=append: add experiences/projects from a file or pasted text. */
-export async function POST(req: Request) {
+export const maxDuration = 60;
+
+export const POST = withUser(async (req) => {
   const form = await req.formData();
   const mode = String(form.get("mode") || "replace");
   const file = form.get("file");
@@ -18,32 +19,31 @@ export async function POST(req: Request) {
     if (file && typeof file !== "string") {
       const buf = Buffer.from(await file.arrayBuffer());
       filename = path.basename(file.name);
-      fs.writeFileSync(path.join(UPLOAD_DIR, `${Date.now()}-${filename}`), buf);
       ({ text, format } = await extractText(buf, filename));
     }
     if (!text.trim()) return bad("No text could be read from that file.");
 
     if (mode === "append") {
       const items = await extractItems(text);
-      const bank = getBank();
+      const bank = await getBank();
       bank.items.push(...items);
-      saveBank(bank);
+      await saveBank(bank);
       return json({ added: items.length, bank });
     }
 
     const bank = await structureResume(text, filename, format);
-    const cur = getBank();
+    const cur = await getBank();
     // Keep extra (non-main) items the user already added.
     bank.items.push(...cur.items.filter((i) => !i.onMainResume));
-    saveBank(bank);
+    await saveBank(bank);
     // Seed the profile's education if empty.
-    const p = getProfile();
+    const p = await getProfile();
     if (!p.education.length && bank.education.length) {
       p.education = bank.education;
-      saveProfile(p);
+      await saveProfile(p);
     }
     return json({ bank });
   } catch (e) {
     return bad(e instanceof Error ? e.message : String(e), 500);
   }
-}
+});

@@ -18,6 +18,11 @@ import { chromium } from "playwright";
     colorScheme: dark ? "dark" : "light",
   });
   const p = await ctx.newPage();
+  // Optional: LOGIN="email:password" signs in first.
+  if (process.env.LOGIN) {
+    const [email, password] = process.env.LOGIN.split(":");
+    await p.request.post("http://localhost:3000/api/auth/login", { data: { email, password } });
+  }
   for (const raw of paths) {
     const path = "/" + raw.replace(/^root$/, "");
     await p.goto(`http://localhost:3000${path}`, { waitUntil: "networkidle" });
