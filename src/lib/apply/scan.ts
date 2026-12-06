@@ -30,6 +30,9 @@ export const SCAN_JS = String.raw`(() => {
   const keyOf = (el) => { if (!el.dataset.applyerKey) el.dataset.applyerKey = 'f' + (++n); return el.dataset.applyerKey; };
   const byIds = (ids) => clean((ids || '').split(/\s+/).map((id) => textOf(document.getElementById(id))).join(' '));
   const questionText = (el) => {
+    // A container may hold its own heading (e.g. <fieldset><label>Question</label><div>options…</div>).
+    const own = el.querySelector && el.querySelector(':scope > legend, :scope > label, :scope > h3, :scope > h4');
+    if (own && !own.querySelector('input,select,textarea') && textOf(own)) return textOf(own);
     const fs = el.closest('fieldset');
     if (fs) { const lg = fs.querySelector('legend'); if (lg && textOf(lg)) return textOf(lg); }
     const rg = el.closest('[role=radiogroup],[role=group]');
@@ -71,12 +74,16 @@ export const SCAN_JS = String.raw`(() => {
     if (tag === 'input' && ['hidden', 'submit', 'button', 'reset', 'image'].includes(type)) continue;
     if (el.disabled) continue;
     if (type === 'file') {
-      const label = labelFor(el);
-      const box = el.closest('div');
-      const ctx = label || textOf(box ? box.parentElement : null).slice(0, 200);
-      out.push({ key: keyOf(el), kind: 'file', label: stripReq(ctx), required: isReq(el, ctx), value: el.files && el.files.length ? el.files[0].name : '' });
+      // The <label> of a file input is often just the "Attach" button; the field name sits above it.
+      const own = labelFor(el);
+      const q = questionText(el);
+      const ctx = clean((q && q !== own ? q + ' ' : '') + (/^(attach|upload|browse|choose file)/i.test(own) ? '' : own)) || own;
+      out.push({ key: keyOf(el), kind: 'file', label: stripReq(ctx).slice(0, 200), required: isReq(el, ctx), value: el.files && el.files.length ? el.files[0].name : '' });
       continue;
     }
+    // Hidden mirror inputs that dropdown widgets (e.g. react-select) use for validation.
+    if (el.getAttribute('aria-hidden') === 'true') continue;
+    if (el.tabIndex === -1 && Number(getComputedStyle(el).opacity) < 0.1) continue;
     if (type === 'radio' || type === 'checkbox') {
       const lab = el.labels && el.labels[0];
       if (!visible(el) && !visible(lab) && !visible(el.parentElement)) continue;
@@ -110,6 +117,39 @@ export const SCAN_JS = String.raw`(() => {
     }
   }
 
+  // Checkboxes with distinct names that sit under one question (e.g. Ashby "How did you hear about us?")
+  // are merged into a single checkbox group keyed by that question.
+  const singles = [];
+  for (const [gk, g] of groups) if (g.type === 'checkbox' && g.els.length === 1) singles.push([gk, g.els[0]]);
+  // Smallest ancestor (within a few levels) holding 2+ controls, all of them checkboxes: the option list.
+  const cbContainer = (el) => {
+    let c = el.parentElement;
+    for (let i = 0; i < 6 && c; i++) {
+      const ins = Array.from(c.querySelectorAll('input:not([type=hidden]), select, textarea'));
+      if (!ins.every((x) => x.type === 'checkbox')) return null;
+      if (ins.length >= 2) return c;
+      c = c.parentElement;
+    }
+    return null;
+  };
+  const byContainer = new Map();
+  for (const [gk, el] of singles) {
+    const c = cbContainer(el);
+    if (!c) {
+      const own = el.labels && el.labels[0] ? textOf(el.labels[0]) : '';
+      const q = questionText(el);
+      if (q && q !== own && own.length < 40) el.dataset.applyerQuestion = q; // short labels like "Yes" / "I agree" need the question
+      continue;
+    }
+    if (!byContainer.has(c)) byContainer.set(c, []);
+    byContainer.get(c).push([gk, el]);
+  }
+  for (const [c, members] of byContainer) {
+    if (members.length < 2) continue;
+    for (const [gk] of members) groups.delete(gk);
+    groups.set('cbc:' + keyOf(members[0][1]), { type: 'checkbox', els: members.map((m) => m[1]), question: questionText(c) });
+  }
+
   for (const g of groups.values()) {
     const first = g.els[0];
     if (g.type === 'radio' || g.els.length > 1) {
@@ -120,14 +160,15 @@ export const SCAN_JS = String.raw`(() => {
         e.dataset.applyerOpt = o;
         return o;
       });
-      const q = questionText(first);
+      const q = g.question || questionText(first);
       out.push({
         key, kind: g.type === 'radio' ? 'radio' : 'checkboxgroup', label: stripReq(q), options,
         required: g.els.some((e) => e.required) || /\*|✱/.test(q),
         value: g.els.filter((e) => e.checked).map((e) => e.dataset.applyerOpt).join(', '),
       });
     } else {
-      const label = labelFor(first) || questionText(first);
+      const own = labelFor(first) || questionText(first);
+      const label = first.dataset.applyerQuestion ? first.dataset.applyerQuestion + ' — ' + own : own;
       out.push({ key: keyOf(first), kind: 'checkbox', label: stripReq(label), required: isReq(first, label), value: first.checked ? 'true' : '' });
     }
   }
