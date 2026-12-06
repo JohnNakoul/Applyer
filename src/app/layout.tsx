@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Bricolage_Grotesque, Geist, Geist_Mono } from "next/font/google";
+import { Suspense } from "react";
 import { Shell } from "@/components/Shell";
 import "./globals.css";
 
@@ -16,7 +17,10 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${display.variable} h-full antialiased`}>
       <body className="min-h-full font-sans">
-        <Shell>{children}</Shell>
+        {/* The shell reads the current URL, which is request-time data under Cache Components. */}
+        <Suspense fallback={<div className="min-h-screen" />}>
+          <Shell>{children}</Shell>
+        </Suspense>
       </body>
     </html>
   );

@@ -14,7 +14,7 @@ for (const d of [DATA_DIR, RESUME_DIR, SCREENSHOT_DIR, UPLOAD_DIR, BROWSER_PROFI
 
 /** Resolve a path relative to DATA_DIR, refusing anything that escapes it. */
 export function safeDataPath(rel: string): string | null {
-  const full = path.resolve(DATA_DIR, rel);
-  if (!full.startsWith(path.resolve(DATA_DIR) + path.sep)) return null;
+  const full = path.resolve(/*turbopackIgnore: true*/ DATA_DIR, rel);
+  if (!full.startsWith(path.resolve(/*turbopackIgnore: true*/ DATA_DIR) + path.sep)) return null;
   return full;
 }
