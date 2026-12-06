@@ -39,7 +39,7 @@ export function matchJob(job: Job, company: Company | undefined, s: Settings): {
     if (age > s.search.postedWithinDays) return { ok: false, reason: `posted ${Math.round(age)} days ago` };
   }
 
-  if (job.source.startsWith("simplify")) {
+  if (job.source.startsWith("simplify") || job.source === "adzuna") {
     if (s.search.companyScope === "selected" && (!company || !company.enabled)) return { ok: false, reason: "company not in your list" };
   } else if (company && !company.enabled) {
     return { ok: false, reason: "company disabled" };

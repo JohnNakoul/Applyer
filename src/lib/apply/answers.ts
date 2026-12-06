@@ -1,4 +1,5 @@
 import { chatJSON } from "../llm";
+import { WRITING_RULES } from "../writing";
 import type { Profile, TailoredResume } from "../types";
 import type { Field } from "./scan";
 
@@ -176,6 +177,7 @@ Rules:
 - Open-ended questions ("Why do you want to work here?", "Tell us about a project"): write a specific, genuine 2-5 sentence answer in first person using the resume and job description.
 - Dates: use the format the question implies (MM/YYYY if unsure).
 - If an optional field truly cannot be answered, use "". Never leave a required field empty.
+${WRITING_RULES}
 - Set "reusable": true for answers that don't depend on this specific job/company (e.g. "Are you over 18?"), false otherwise.
 
 Return {"answers": [{"key": string, "value": string | string[] | boolean, "reusable": boolean}]}`,

@@ -28,6 +28,9 @@ export function classifyJobType(title: string): "intern" | "new_grad" | "other" 
   if (/\b(intern|internship|co-?op|summer student|student researcher)\b/.test(t)) return "intern";
   if (/\b(new grad|new graduate|graduate|university grad|entry[- ]level|early career|junior|associate software|engineer i\b|engineer 1\b|level 1|20\d\d start)\b/.test(t))
     return "new_grad";
+  // Titles that are entry level by nature outside engineering (sales, finance, marketing, labs…).
+  if (/\b(analyst|associate|representative|coordinator|assistant|trainee|rotational|apprentice|client advisor|sales advisor|sdr|bdr)\b/.test(t) && !/\b(senior|sr\.?|lead|principal|manager|director|ii|iii)\b/.test(t))
+    return "new_grad";
   return "other";
 }
 

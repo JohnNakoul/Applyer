@@ -109,6 +109,17 @@ export function db(): DatabaseSync {
   if (!g.__applyerDb) {
     const d = new DatabaseSync(DB_PATH);
     d.exec(SCHEMA);
+    // Additive migrations for databases created by earlier versions.
+    for (const sql of [
+      "ALTER TABLE applications ADD COLUMN approved INTEGER NOT NULL DEFAULT 0",
+      "ALTER TABLE applications ADD COLUMN cover_letter TEXT",
+    ]) {
+      try {
+        d.exec(sql);
+      } catch {
+        /* column already exists */
+      }
+    }
     g.__applyerDb = d;
     seedCompaniesIfEmpty(d);
   }

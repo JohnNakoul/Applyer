@@ -1,6 +1,7 @@
 import { all, log, run } from "../db";
 import type { Company, Settings } from "../types";
 import { fetchSimplify } from "./simplify";
+import { fetchAdzuna } from "./adzuna";
 import { fetchGreenhouse, fetchLever, fetchAshby, fetchWorkday } from "./boards";
 import { classifyJobType, detectAts } from "./util";
 
@@ -54,6 +55,14 @@ export async function discoverJobs(settings: Settings): Promise<number> {
       found.push(...(await fetchSimplify("new_grad")));
     } catch (e) {
       log("error", `SimplifyJobs new grad fetch failed: ${e}`);
+    }
+  }
+
+  if (settings.search.sources.adzuna) {
+    try {
+      found.push(...(await fetchAdzuna(settings)));
+    } catch (e) {
+      log("warn", `Adzuna search failed: ${e}`);
     }
   }
 

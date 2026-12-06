@@ -2,6 +2,7 @@ import { kvGet, kvSet } from "./db";
 import type { Profile, ResumeBank, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = {
+  career: { onboarded: false, major: "cs", tracks: ["big_tech"] },
   llm: { provider: "gemini", apiKey: "", model: "gemini-flash-latest" },
   search: {
     roleKeywords: [
@@ -25,7 +26,8 @@ export const DEFAULT_SETTINGS: Settings = {
     countries: ["US", "Canada", "Remote"],
     postedWithinDays: 21,
     companyScope: "selected",
-    sources: { simplifyInternships: true, simplifyNewGrad: true, companyBoards: true },
+    sources: { simplifyInternships: true, simplifyNewGrad: true, companyBoards: true, adzuna: false },
+    adzuna: { appId: "", appKey: "" },
     requireNoSponsorshipIssue: false,
   },
   tailoring: {
@@ -114,6 +116,7 @@ export function redactSettings(s: Settings): Settings {
   return {
     ...s,
     llm: { ...s.llm, apiKey: s.llm.apiKey ? "••••" + s.llm.apiKey.slice(-4) : "" },
+    search: { ...s.search, adzuna: { ...s.search.adzuna, appKey: s.search.adzuna.appKey ? "••••••••" : "" } },
     notifications: { ...s.notifications, gmailAppPassword: s.notifications.gmailAppPassword ? "••••••••" : "" },
   };
 }
@@ -125,5 +128,6 @@ export function mergeIncomingSettings(incoming: Settings): Settings {
   if (!incoming.llm?.apiKey || incoming.llm.apiKey.startsWith("••••")) next.llm.apiKey = cur.llm.apiKey;
   if (!incoming.notifications?.gmailAppPassword || incoming.notifications.gmailAppPassword.startsWith("••"))
     next.notifications.gmailAppPassword = cur.notifications.gmailAppPassword;
+  if (!incoming.search?.adzuna?.appKey || incoming.search.adzuna.appKey.startsWith("••")) next.search.adzuna.appKey = cur.search.adzuna.appKey;
   return next;
 }

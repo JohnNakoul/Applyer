@@ -96,6 +96,7 @@ export type LlmProvider = "gemini" | "groq" | "openrouter" | "deepseek" | "ollam
 export type TailorMode = "select" | "rewrite" | "aggressive";
 
 export type Settings = {
+  career: { onboarded: boolean; major: string; customMajor?: string; tracks: string[] };
   llm: { provider: LlmProvider; apiKey: string; model: string; baseURL?: string };
   search: {
     roleKeywords: string[];
@@ -105,7 +106,9 @@ export type Settings = {
     postedWithinDays: number;
     /** Which companies aggregator listings (SimplifyJobs) may apply to. */
     companyScope: "selected" | "all";
-    sources: { simplifyInternships: boolean; simplifyNewGrad: boolean; companyBoards: boolean };
+    sources: { simplifyInternships: boolean; simplifyNewGrad: boolean; companyBoards: boolean; adzuna: boolean };
+    /** Free API key from developer.adzuna.com: broad US/Canada job search across all fields. */
+    adzuna: { appId: string; appKey: string };
     requireNoSponsorshipIssue: boolean;
   };
   tailoring: {
@@ -185,6 +188,7 @@ export type Job = {
 
 export type AppStatus =
   | "awaiting_confirmation"
+  | "awaiting_review"
   | "queued"
   | "processing"
   | "applied"
@@ -212,6 +216,9 @@ export type Application = {
   error: string | null;
   screenshot: string | null;
   attempts: number;
+  /** You approved this application (and its resume) from the review screen. */
+  approved: number;
+  cover_letter: string | null;
   created_at: string;
   updated_at: string;
   applied_at: string | null;

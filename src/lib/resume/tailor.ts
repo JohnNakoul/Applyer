@@ -1,4 +1,5 @@
 import { chatJSON } from "../llm";
+import { WRITING_RULES } from "../writing";
 import type { ResumeBank, ResumeItem, Settings, TailoredResume } from "../types";
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9+#]/g, "");
@@ -47,11 +48,12 @@ export async function tailorResume(
   const addSkills = s.mode === "aggressive" || s.addMissingSkills;
 
   const rules = [
+    "NEVER change company names, job titles, project names, schools or dates. You only choose which items appear and edit/reorder the bullet points under them.",
     `Choose up to ${s.maxExperiences} experiences and up to ${s.maxProjects} projects, the most relevant to the job. Items marked "pinned": true MUST be included.`,
     `Each item gets at most ${s.maxBulletsPerItem} bullets, most relevant first.`,
     s.mode === "select"
       ? "Copy chosen bullets VERBATIM from the item. Do not reword anything."
-      : "Rewrite bullets to mirror the job description's wording and keywords (strong action verb, what you built, impact). Keep every claim, number and metric truthful to the original bullet; do not invent metrics.",
+      : "Rewrite bullets to mirror the job description's wording and keywords (strong action verb, what you built, impact). You may merge, split or reorder bullets and move the most relevant ones first. Keep every claim, number and metric truthful to the original bullet; do not invent metrics.",
     swap
       ? "You MAY change the technologies an item lists and mentions in its bullets so they match the job description's tech stack, as long as the swap is plausible for that kind of project (e.g. Flask→Django, MySQL→PostgreSQL, Vue→React)."
       : "Only mention technologies that already appear in that item's own `technologies` list. Never add a technology to an item that it didn't use.",
@@ -80,6 +82,8 @@ ${JSON.stringify(bank.skills)}
 
 RULES:
 ${rules.map((r, i) => `${i + 1}. ${r}`).join("\n")}
+
+${WRITING_RULES}
 
 Return JSON:
 {

@@ -14,6 +14,7 @@ import { fetchDescription } from "./sources/boards";
 import { discoverJobs } from "./sources/index";
 import { getBank, getProfile, getSettings, saveProfile } from "./store";
 import type { Application, AtsReport, Company, Job, Profile, Settings, TailoredResume } from "./types";
+import { WRITING_RULES } from "./writing";
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const slug = (s: string) => s.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "").slice(0, 50);
@@ -33,7 +34,12 @@ export function companyUsage(c: Pick<Company, "id" | "limit_count" | "limit_wind
   return { used, limit: c.limit_count, windowDays: days, remaining: Math.max(0, c.limit_count - used) };
 }
 
-const needsConfirmation = (c?: Company) => !!c && (!!c.require_confirmation || !!c.limit_count);
+// With auto-apply off, every application already waits for your OK, so no separate confirmation step.
+const needsConfirmation = (c?: Company) => getSettings().apply.autoApply && !!c && (!!c.require_confirmation || !!c.limit_count);
+
+export const appOutBase = (app: Pick<Application, "id" | "company_name" | "title">) =>
+  path.join(RESUME_DIR, `app-${app.id}-${slug(app.company_name)}-${slug(app.title)}`);
+const APP_URL = process.env.APPLYER_URL || "http://localhost:3000";
 
 // ---------------- stages ----------------
 
@@ -130,10 +136,13 @@ export async function buildResume(
   return { resume: best!.resume, report: best!.report, pdf: finalPdf, tex, keywords };
 }
 
-async function coverLetter(job: Job, resume: TailoredResume, profile: Profile, outBase: string) {
-  const text = await chat(
+export async function writeCoverLetter(job: Pick<Job, "title" | "company_name" | "description">, resume: TailoredResume, profile: Profile) {
+  return chat(
     [
-      { role: "system", content: "You write concise, specific, non-generic cover letters for software engineering students and new grads. 170-230 words, 3 short paragraphs, no placeholders, no address block." },
+      {
+        role: "system",
+        content: `You write concise, specific cover letters for students and new grads. 170-230 words, 3 short paragraphs, no placeholders, no address block. Tie two or three concrete things from the resume to what this job needs.\n\n${WRITING_RULES}`,
+      },
       {
         role: "user",
         content: `Candidate: ${profile.firstName} ${profile.lastName}\nResume: ${JSON.stringify({ exp: resume.experiences.map((e) => [e.title, e.organization, e.bullets]), proj: resume.projects.map((p) => [p.title, p.technologies, p.bullets]), edu: resume.education })}\n\nJob: ${job.title} at ${job.company_name}\n${(job.description || "").slice(0, 5000)}\n\nWrite the letter body starting with "Dear Hiring Team," and ending with "Sincerely,\\n${profile.firstName} ${profile.lastName}".`,
@@ -141,6 +150,9 @@ async function coverLetter(job: Job, resume: TailoredResume, profile: Profile, o
     ],
     { temperature: 0.6 },
   );
+}
+
+export async function coverLetterPdf(text: string, outBase: string) {
   const browser = await renderBrowser();
   const page = await browser.newPage();
   const esc = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;");
@@ -153,7 +165,7 @@ async function coverLetter(job: Job, resume: TailoredResume, profile: Profile, o
   const pdf = `${outBase}-cover-letter.pdf`;
   await page.pdf({ path: pdf, format: "Letter", margin: { top: "1in", bottom: "1in", left: "1in", right: "1in" } });
   await page.close();
-  return { text, pdf };
+  return pdf;
 }
 
 function rememberAnswers(profile: Profile, answers: { label: string; value: unknown; source: string; reusable?: boolean }[]) {
@@ -194,26 +206,49 @@ export async function processApplication(id: number) {
       }
     }
 
-    const outBase = path.join(RESUME_DIR, `app-${id}-${slug(app.company_name)}-${slug(app.title)}`);
-    const built = await buildResume({ title: job.title, company: job.company_name, description: job.description || "" }, s, profile, outBase);
+    const outBase = appOutBase(app);
     const rel = (p: string) => path.relative(DATA_DIR, p).replace(/\\/g, "/");
-    set({
-      resume_pdf: rel(built.pdf),
-      resume_tex: rel(built.tex),
-      resume_json: JSON.stringify(built.resume),
-      ats_score: built.report?.score ?? null,
-      ats_report: built.report ? JSON.stringify(built.report) : null,
-    });
-    if (built.report && built.report.score < s.tailoring.minAtsScore)
-      log("warn", `#${id}: best ATS score ${built.report.score} is below your target ${s.tailoring.minAtsScore} (missing: ${built.report.missing.slice(0, 8).join(", ")}).`);
+    // An application you approved on the review screen keeps the exact resume you approved.
+    const reuse = !!app.approved && !!app.resume_pdf && !!app.resume_json && fs.existsSync(path.join(DATA_DIR, app.resume_pdf));
+    let built: { resume: TailoredResume; report: AtsReport | null; pdf: string };
+    if (reuse) {
+      built = { resume: JSON.parse(app.resume_json!), report: app.ats_report ? JSON.parse(app.ats_report) : null, pdf: path.join(DATA_DIR, app.resume_pdf!) };
+    } else {
+      const b = await buildResume({ title: job.title, company: job.company_name, description: job.description || "" }, s, profile, outBase);
+      built = b;
+      set({
+        resume_pdf: rel(b.pdf),
+        resume_tex: rel(b.tex),
+        resume_json: JSON.stringify(b.resume),
+        ats_score: b.report?.score ?? null,
+        ats_report: b.report ? JSON.stringify(b.report) : null,
+      });
+      if (b.report && b.report.score < s.tailoring.minAtsScore)
+        log("warn", `#${id}: best ATS score ${b.report.score} is below your target ${s.tailoring.minAtsScore} (missing: ${b.report.missing.slice(0, 8).join(", ")}).`);
+    }
 
-    if (!s.apply.autoApply) {
-      set({ status: "ready_manual", error: "Auto-apply is off. Your tailored resume is ready." });
-      await notify("manual", `Ready to apply: ${app.title} at ${app.company_name}`, "Your tailored resume is ready. Open the link to apply.", { link: app.url, applicationId: id });
+    let clText = app.cover_letter;
+    if (!clText && s.apply.coverLetter !== "never") {
+      clText = await writeCoverLetter(job, built.resume, profile).catch(() => null);
+      if (clText) set({ cover_letter: clText });
+    }
+
+    // Auto-apply off: stop here and ask for approval ("about to apply with this resume").
+    if (!s.apply.autoApply && !app.approved) {
+      set({ status: "awaiting_review", error: null });
+      const score = built.report ? ` (ATS score ${built.report.score})` : "";
+      await notify(
+        "review",
+        `Ready to send: ${app.title} at ${app.company_name}`,
+        `Applyer is about to apply to ${app.title} at ${app.company_name} with the attached resume${score}.\nApprove it, skip it, or edit the resume and cover letter first.`,
+        { link: `${APP_URL}/review/${id}`, applicationId: id, attachments: [{ filename: `${slug(profile.firstName + "-" + profile.lastName)}-resume.pdf`, path: built.pdf }] },
+      );
+      log("info", `#${id}: waiting for your OK.`);
       return;
     }
 
-    const cl = s.apply.coverLetter !== "never" ? await coverLetter(job, built.resume, profile, outBase).catch(() => null) : null;
+    const clPdf = clText ? await coverLetterPdf(clText, outBase).catch(() => null) : null;
+    const cl = clText ? { text: clText, pdf: clPdf ?? undefined } : null;
     const company = app.company_id ? get<Company>("SELECT * FROM companies WHERE id = ?", app.company_id) : undefined;
 
     const result = await applyToJob(
