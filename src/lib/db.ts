@@ -120,6 +120,10 @@ export function db(): DatabaseSync {
         /* column already exists */
       }
     }
+    // Config fixes learned from live checks (Dec 2026).
+    d.exec(`UPDATE companies SET ats = 'custom', workday_host = NULL, workday_tenant = NULL, workday_site = NULL,
+              careers_url = 'https://careers.amd.com/careers-home/jobs', last_error = NULL WHERE name = 'AMD' AND ats = 'workday'`);
+    d.exec("UPDATE companies SET verified = 1 WHERE name = 'NVIDIA' AND ats = 'workday'");
     g.__applyerDb = d;
     seedCompaniesIfEmpty(d);
   }

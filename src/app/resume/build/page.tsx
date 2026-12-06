@@ -49,7 +49,7 @@ export default function BuildResume() {
     return () => clearTimeout(t);
   }, [profileData, bankData, loaded]);
 
-  if (!profile) return <div className="text-sm text-violet-900/60">Loading…</div>;
+  if (!profile) return <div className="text-sm text-muted">Loading…</div>;
 
   const setP = (fn: (p: Profile) => void) => {
     const c = structuredClone(profile);
@@ -118,14 +118,14 @@ export default function BuildResume() {
     return (
       <div className="space-y-4">
         {list.length === 0 && (
-          <p className="rounded-2xl bg-violet-50 p-4 text-sm text-violet-900/70">
+          <p className="rounded-2xl bg-subtle p-4 text-sm text-muted">
             {kind === "experience"
               ? "No work experience yet? That's normal. Jobs, internships, research, TA work, freelance and part-time jobs all count. You can also skip this and let your projects carry the resume."
               : "Class projects, hackathons, personal apps, research, club work: anything you built counts."}
           </p>
         )}
         {list.map((d) => (
-          <div key={d.id} className="rounded-2xl border border-violet-100 p-5">
+          <div key={d.id} className="rounded-2xl border border-line p-4 sm:p-5">
             <div className="grid gap-3 md:grid-cols-2">
               <Field label={kind === "experience" ? "Role title" : "Project name"}>
                 <Input value={d.title} onChange={(e) => setItem(d.id, (x) => (x.title = e.target.value))} placeholder={kind === "experience" ? "Software Engineering Intern" : "Campus Marketplace App"} />
@@ -176,14 +176,14 @@ export default function BuildResume() {
               <div className="mt-4 space-y-2">
                 {d.bullets.map((b, bi) => (
                   <div key={bi} className="flex gap-2">
-                    <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-fuchsia-400" />
+                    <span className="mt-2.5 size-1.5 shrink-0 rounded-full bg-accent" />
                     <Textarea value={b} onChange={(e) => setItem(d.id, (x) => (x.bullets[bi] = e.target.value))} className="min-h-0 py-1.5 text-[13px]" rows={2} />
                   </div>
                 ))}
               </div>
             )}
             {!!d.followUps?.length && (
-              <div className="mt-3 rounded-xl bg-sky-50 p-3 text-[13px] text-sky-900">
+              <div className="mt-3 rounded-xl bg-accent-soft p-3 text-[13px] text-accent-ink">
                 <div className="mb-1 flex items-center gap-1.5 font-semibold">
                   <HelpCircle className="size-4" /> Make it stronger: add these to your description and rewrite
                 </div>
@@ -204,28 +204,28 @@ export default function BuildResume() {
   return (
     <>
       <div className="mb-6 flex items-center gap-3">
-        <Link href="/resume" className="rounded-xl p-1.5 text-violet-900/50 hover:bg-violet-100">
+        <Link href="/resume" className="rounded-xl p-1.5 text-muted hover:bg-subtle">
           <ArrowLeft className="size-5" />
         </Link>
         <div>
-          <div className="text-sm font-semibold text-fuchsia-700">Resume builder</div>
-          <h1 className="font-display text-3xl font-bold text-violet-950">Build your resume</h1>
+          <div className="text-sm font-semibold text-accent">Resume builder</div>
+          <h1 className="text-3xl font-bold text-ink">Build your resume</h1>
         </div>
       </div>
-      <p className="-mt-3 mb-6 max-w-2xl text-sm text-violet-900/60">
+      <p className="-mt-3 mb-6 max-w-2xl text-sm text-muted">
         Uses the layout of Jake&apos;s Resume, the one-page LaTeX template most tech recruiters know. You get a PDF and the .tex file for Overleaf.
       </p>
 
       <div className="mb-6 flex gap-2">
         {STEPS.map((s, i) => (
           <button key={s} onClick={() => i < STEPS.length - 1 && setStep(i)} className="flex-1 text-left">
-            <div className={cx("h-1.5 rounded-full", i <= step ? "brand-gradient" : "bg-violet-100")} />
-            <div className={cx("mt-2 text-xs font-semibold", i === step ? "text-violet-950" : "text-violet-900/40")}>{s}</div>
+            <div className={cx("h-1.5 rounded-full", i <= step ? "bg-accent" : "bg-subtle")} />
+            <div className={cx("mt-2 text-xs font-semibold", i === step ? "text-ink" : "text-faint")}>{s}</div>
           </button>
         ))}
       </div>
 
-      <Card className="pop-in" key={step}>
+      <Card className="fade-up" key={step}>
         {step === 0 && (
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="First name"><Input value={profile.firstName} onChange={(e) => setP((p) => (p.firstName = e.target.value))} /></Field>
@@ -281,9 +281,9 @@ export default function BuildResume() {
             ))}
             <Button size="sm" variant="ghost" onClick={() => setSkills((l) => [...l, { name: "Languages", items: [] }])}><Plus className="size-3.5" /> Skill group</Button>
 
-            <div className="border-t border-violet-50 pt-5">
-              <div className="mb-2 text-sm font-semibold text-violet-950">Extras (optional)</div>
-              <p className="mb-3 text-xs text-violet-900/55">Awards, leadership, clubs, certifications. One per line.</p>
+            <div className="border-t border-line pt-5">
+              <div className="mb-2 text-sm font-semibold text-ink">Extras (optional)</div>
+              <p className="mb-3 text-xs text-muted">Awards, leadership, clubs, certifications. One per line.</p>
               {extras.map((x, i) => (
                 <div key={i} className="mb-3 grid gap-3 md:grid-cols-[200px_1fr_auto]">
                   <Input value={x.heading} onChange={(e) => setExtras((l) => l.map((y, j) => (j === i ? { ...y, heading: e.target.value } : y)))} placeholder="Awards" />
@@ -298,10 +298,10 @@ export default function BuildResume() {
 
         {step === 5 && result && (
           <div className="grid gap-5 lg:grid-cols-[1fr_260px]">
-            <iframe src={`/api/files/${result.pdf}#view=FitH&toolbar=0`} className="h-[720px] w-full rounded-xl border border-violet-100" />
+            <iframe src={`/api/files/${result.pdf}#view=FitH&toolbar=0`} className="h-[720px] w-full rounded-xl border border-line" />
             <div className="space-y-3">
-              <div className="font-display text-xl font-bold text-violet-950">Your resume is ready</div>
-              <p className="text-sm text-violet-900/60">
+              <div className="text-xl font-bold text-ink">Your resume is ready</div>
+              <p className="text-sm text-muted">
                 It&apos;s saved as your main resume, so Applyer will tailor it for each job.{result.pages > 1 && " It runs past one page: trim a few bullets or extras."}
               </p>
               <a href={`/api/files/${result.pdf}?download`} className="block">
@@ -310,7 +310,7 @@ export default function BuildResume() {
               <a href={`/api/files/${result.tex}?download`} className="block">
                 <Button variant="secondary" className="w-full"><FileCode2 className="size-4" /> Jake&apos;s template .tex</Button>
               </a>
-              <p className="text-xs text-violet-900/50">In Overleaf: New Project → Upload Project, then upload the .tex file.</p>
+              <p className="text-xs text-muted">In Overleaf: New Project → Upload Project, then upload the .tex file.</p>
               <Link href="/resume" className="block">
                 <Button variant="ghost" className="w-full">Rate it and keep editing →</Button>
               </Link>

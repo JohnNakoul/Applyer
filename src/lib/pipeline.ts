@@ -9,7 +9,9 @@ import { DATA_DIR, RESUME_DIR } from "./paths";
 import { extractKeywords, scoreResume, type JdKeywords } from "./resume/ats";
 import { renderPdf, resumeHtml, writeLatex } from "./resume/render";
 import { mainResume, tailorResume } from "./resume/tailor";
-import { fetchDescription } from "./sources/boards";
+import { browserDescription, fetchDescription } from "./sources/boards";
+import { linkedInDescription } from "./sources/linkedin";
+import { detectAts } from "./sources/util";
 import { discoverJobs } from "./sources/index";
 import { getBank, getProfile, getSettings, saveProfile } from "./store";
 import type { Application, AtsReport, Company, Job, Profile, Settings, TailoredResume } from "./types";
@@ -93,6 +95,14 @@ export async function processQueue(s: Settings, onlyId?: number) {
     if (!onlyId && today >= s.apply.maxPerDay) {
       log("info", `Daily limit of ${s.apply.maxPerDay} applications reached; the rest stay queued.`);
       break;
+    }
+    if (!onlyId) {
+      // LinkedIn has its own, lower daily cap.
+      const app = get<{ url: string }>("SELECT url FROM applications WHERE id = ?", id);
+      if (app && /linkedin\.com\/jobs/.test(app.url)) {
+        const li = get<{ n: number }>("SELECT COUNT(*) AS n FROM applications WHERE status IN ('applied','dry_run') AND url LIKE '%linkedin.com/jobs%' AND date(updated_at) = date('now')")?.n ?? 0;
+        if (li >= s.apply.linkedinMaxPerDay) continue;
+      }
     }
     await processApplication(id);
     if (!onlyId) await sleep(s.apply.delaySeconds * 1000);
@@ -186,7 +196,11 @@ export async function processApplication(id: number) {
     if (!profile.firstName || !profile.email) throw new Error("Fill in your name and email on the Profile page first.");
 
     if (!job.description) {
-      const d = await fetchDescription(job.url);
+      const kind = detectAts(job.url);
+      const d =
+        kind === "linkedin"
+          ? await linkedInDescription(job.url, s.apply.headless)
+          : (await fetchDescription(job.url)) ?? (kind === "portal" || kind === "other" ? await browserDescription(job.url) : null);
       if (d) {
         job.description = d;
         run("UPDATE jobs SET description = ? WHERE id = ?", d, job.id);

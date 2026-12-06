@@ -7,8 +7,9 @@ type Ctx = Page | Frame;
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const jitter = () => pause(120 + Math.random() * 250);
 
-export async function scanFields(ctx: Ctx): Promise<Field[]> {
-  return (await ctx.evaluate(SCAN_JS)) as Field[];
+/** Scan form fields, optionally only inside one element (e.g. a modal dialog). */
+export async function scanFields(ctx: Ctx, root?: string): Promise<Field[]> {
+  return (await ctx.evaluate(`(${SCAN_JS})(${JSON.stringify(root ?? null)})`)) as Field[];
 }
 
 const loc = (ctx: Ctx, key: string) => ctx.locator(`[data-applyer-key="${key}"]`);
@@ -122,7 +123,7 @@ const cssEsc = (s: string) => s.replace(/["\\]/g, "\\$&");
 const escRe = (s: string) => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 
 /** Fields that are required and still empty after filling. */
-export async function missingRequired(ctx: Ctx): Promise<Field[]> {
-  const fields = await scanFields(ctx);
+export async function missingRequired(ctx: Ctx, root?: string): Promise<Field[]> {
+  const fields = await scanFields(ctx, root);
   return fields.filter((f) => f.required && !f.value);
 }

@@ -1,6 +1,6 @@
 import { chatJSON } from "../llm";
 import { majorById } from "../catalog";
-import type { Profile, ResumeBank, Settings } from "../types";
+import type { Profile, ResumeBank, Settings, SkillGroup } from "../types";
 import { findBanned, WEAK_OPENERS, WRITING_RULES } from "../writing";
 import { mainResume } from "./tailor";
 
@@ -23,6 +23,8 @@ export type RateReport = {
   strengths: string[];
   issues: RateIssue[];
   ratedAt: string;
+  /** You chose to keep the resume as is. */
+  dismissed?: boolean;
 };
 
 /** Rule-based checks: fast, free, and the same every time. */
@@ -140,15 +142,73 @@ ${WRITING_RULES}`,
 
 const clamp = (n: number) => Math.max(0, Math.min(100, Math.round(Number(n) || 0)));
 
-/** Apply accepted bullet rewrites to the bank. Skips any bullet that changed since the rating. */
-export function applyFixes(bank: ResumeBank, fixes: RateFix[]): { bank: ResumeBank; applied: number } {
+/**
+ * Apply accepted edits to the bank. index -1 appends a new bullet; an empty "after" removes one.
+ * Skips any bullet that changed since the suggestion was made.
+ */
+export function applyFixes(bank: ResumeBank, fixes: RateFix[], skills?: SkillGroup[]): { bank: ResumeBank; applied: number } {
   let applied = 0;
-  for (const f of fixes) {
+  // Apply removals last and from the end so indexes stay valid.
+  const ordered = [...fixes].sort((a, b) => Number(!a.after) - Number(!b.after) || b.index - a.index);
+  for (const f of ordered) {
     const item = bank.items.find((i) => i.id === f.itemId);
-    if (item && item.bullets[f.index] === f.before) {
-      item.bullets[f.index] = f.after;
+    if (!item) continue;
+    if (f.index === -1) {
+      if (f.after.trim()) item.bullets.push(f.after.trim());
+      applied++;
+    } else if (item.bullets[f.index] === f.before) {
+      if (f.after.trim()) item.bullets[f.index] = f.after.trim();
+      else item.bullets.splice(f.index, 1);
       applied++;
     }
   }
+  if (skills?.length) {
+    bank.skills = skills;
+    applied++;
+  }
   return { bank, applied };
+}
+
+/** "Tell the AI what to change": turn a plain instruction into concrete, previewable edits. */
+export async function reviseWithInstruction(
+  bank: ResumeBank,
+  s: Settings,
+  instruction: string,
+): Promise<{ fixes: RateFix[]; skills?: SkillGroup[]; note: string }> {
+  const r = mainResume(bank, s.tailoring);
+  type Out = { edits: { itemId: string; index: number; after: string }[]; skills?: SkillGroup[] | null; note: string };
+  const out = await chatJSON<Out>(
+    "You edit a candidate's resume exactly as they ask. You change bullet points and the skills section only.",
+    `RESUME (each item has an id; bullets are numbered from 0):
+${JSON.stringify({
+  experiences: r.experiences.map((i) => ({ id: i.id, title: i.title, org: i.organization, bullets: i.bullets.map((b, idx) => ({ idx, b })), tech: i.technologies })),
+  projects: r.projects.map((i) => ({ id: i.id, title: i.title, bullets: i.bullets.map((b, idx) => ({ idx, b })), tech: i.technologies })),
+  skills: r.skills,
+})}
+
+WHAT THE CANDIDATE WANTS:
+"""
+${instruction.slice(0, 2000)}
+"""
+
+Rules:
+- Never change company names, job titles, project names or dates.
+- Only use facts already in the resume or stated in the candidate's request. Never invent numbers or tools.
+- To rewrite a bullet: {"itemId", "index", "after"}. To add a bullet: index -1. To remove a bullet: "after": "".
+- Only include "skills" if the request is about the skills section; then return the full new skills list.
+- "note": one short sentence on what you changed, or why you couldn't.
+${WRITING_RULES}
+
+Return {"edits": [...], "skills": [...] | null, "note": string}`,
+    { temperature: 0.3 },
+  );
+  const items = new Map(bank.items.map((i) => [i.id, i]));
+  const fixes: RateFix[] = [];
+  for (const e of out.edits || []) {
+    const item = items.get(e.itemId);
+    if (!item) continue;
+    if (e.index === -1) fixes.push({ itemId: item.id, index: -1, before: "", after: e.after || "" });
+    else if (typeof item.bullets[e.index] === "string" && item.bullets[e.index] !== e.after) fixes.push({ itemId: item.id, index: e.index, before: item.bullets[e.index], after: e.after ?? "" });
+  }
+  return { fixes, skills: out.skills?.length ? out.skills : undefined, note: out.note || "" };
 }

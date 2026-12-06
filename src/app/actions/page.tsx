@@ -1,10 +1,10 @@
 "use client";
 
-import { Check, Download, ExternalLink, Eye, Inbox, RotateCcw, ShieldAlert, X } from "lucide-react";
+import { Check, Download, ExternalLink, Eye, Inbox, KeyRound, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { confetti, send, toast, useApi } from "@/components/hooks";
-import { AtsScore, Badge, Button, Card, Empty, PageHeader, StatusBadge, timeAgo } from "@/components/ui";
+import { AtsScore, Badge, Button, Card, Empty, IconButton, Loading, PageHeader, timeAgo } from "@/components/ui";
 
 type Row = {
   id: number;
@@ -17,13 +17,25 @@ type Row = {
   error: string | null;
   resume_pdf: string | null;
   ats_score: number | null;
-  screenshot: string | null;
   updated_at: string;
 };
 type Company = { id: number; usage: { used: number; limit: number; remaining: number; windowDays: number } | null };
-type Notification = { id: number; kind: string; title: string; body: string; link: string | null; read: number; created_at: string };
+type Notification = { id: number; kind: string; title: string; body: string; read: number; created_at: string };
 
-export default function Actions() {
+function Row({ title, sub, children, extra }: { title: string; sub: React.ReactNode; children: React.ReactNode; extra?: React.ReactNode }) {
+  return (
+    <li className="flex flex-col gap-3 py-4 sm:flex-row sm:items-center">
+      <div className="min-w-0 flex-1">
+        <div className="truncate text-sm font-medium">{title}</div>
+        <div className="mt-0.5 text-[13px] text-muted">{sub}</div>
+        {extra}
+      </div>
+      <div className="flex flex-wrap items-center gap-2">{children}</div>
+    </li>
+  );
+}
+
+export default function NeedsYou() {
   const { data, reload } = useApi<Row[]>("/api/applications?status=needs_you", { poll: 6000 });
   const { data: companies, reload: reloadCompanies } = useApi<Company[]>("/api/companies");
   const { data: notes, reload: reloadNotes } = useApi<Notification[]>("/api/notifications", { poll: 10000 });
@@ -44,134 +56,120 @@ export default function Actions() {
     }
   };
 
-  const confirm = (data || []).filter((r) => r.status === "awaiting_confirmation");
-  const review = (data || []).filter((r) => r.status === "awaiting_review");
-  const manual = (data || []).filter((r) => r.status !== "awaiting_confirmation" && r.status !== "awaiting_review");
+  if (!data) return <Loading />;
+  const review = data.filter((r) => r.status === "awaiting_review");
+  const confirm = data.filter((r) => r.status === "awaiting_confirmation");
+  const manual = data.filter((r) => !["awaiting_review", "awaiting_confirmation"].includes(r.status));
   const usage = (cid: number | null) => companies?.find((c) => c.id === cid)?.usage;
   const unread = (notes || []).filter((n) => !n.read).length;
+  const b = (id: number, a: string) => busy === `${id}:${a}`;
 
   return (
     <>
-      <PageHeader title="Needs you" description="Things Applyer can't (or shouldn't) do on its own." />
+      <PageHeader title="Needs you" description="Everything waiting on a decision or a quick hand from you, in one place." />
+
+      {data.length === 0 && (
+        <Card className="mb-6">
+          <Empty icon={<Inbox className="size-5" />} title="You're all caught up">
+            When Applyer needs your OK or can&apos;t finish an application on its own, it shows up here.
+          </Empty>
+        </Card>
+      )}
 
       <div className="space-y-6">
         {review.length > 0 && (
-          <Card title={`Waiting for your OK (${review.length})`} description="Auto-apply is off, so Applyer tailored these and is waiting for you. Approve to send, or open one to edit the resume and cover letter first.">
-            <ul className="divide-y divide-violet-50">
+          <Card title={`Ready to send (${review.length})`} description="Tailored and waiting for your OK. Approve to send, or open one to edit the resume and cover letter first." padded={false}>
+            <ul className="divide-y divide-line px-5">
               {review.map((r) => (
-                <li key={r.id} className="flex flex-wrap items-center gap-4 py-3.5">
-                  <div className="min-w-0 flex-1">
-                    <div className="truncate text-sm font-semibold text-violet-950">{r.title}</div>
-                    <div className="text-[13px] text-violet-900/60">
-                      {r.company_name} · {r.location || "location n/a"}
-                    </div>
-                  </div>
-                  <AtsScore score={r.ats_score} />
-                  <div className="flex gap-2">
-                    <Button size="sm" variant="ghost" onClick={() => act(r.id, "decline", "Skipped")} loading={busy === `${r.id}:decline`}>
-                      <X className="size-3.5" /> Skip
+                <Row key={r.id} title={r.title} sub={`${r.company_name}${r.location ? ` · ${r.location}` : ""}`}>
+                  <AtsScore score={r.ats_score} label />
+                  <IconButton label="Skip" onClick={() => act(r.id, "decline", "Skipped")}>
+                    <X className="size-4" />
+                  </IconButton>
+                  <Link href={`/review/${r.id}`}>
+                    <Button size="sm" variant="secondary">
+                      <Eye className="size-3.5" /> Review
                     </Button>
-                    <Link href={`/review/${r.id}`}>
-                      <Button size="sm" variant="secondary">
-                        <Eye className="size-3.5" /> Review & edit
-                      </Button>
-                    </Link>
-                    <Button size="sm" onClick={() => act(r.id, "approve", "Approved. Sending now.")} loading={busy === `${r.id}:approve`}>
-                      <Check className="size-3.5" /> Approve
-                    </Button>
-                  </div>
-                </li>
+                  </Link>
+                  <Button size="sm" onClick={() => act(r.id, "approve", "Approved. Sending now.")} loading={b(r.id, "approve")}>
+                    <Check className="size-3.5" /> Approve
+                  </Button>
+                </Row>
               ))}
             </ul>
           </Card>
         )}
 
-        <Card title={`Confirm before applying (${confirm.length})`} description="Companies with application limits (like Google's 3 per 30 days) wait for your OK.">
-          {confirm.length === 0 ? (
-            <Empty title="Nothing to confirm" />
-          ) : (
-            <ul className="divide-y divide-violet-50">
+        {confirm.length > 0 && (
+          <Card title={`Confirm first (${confirm.length})`} description="These companies limit how often you can apply, so Applyer checks with you." padded={false}>
+            <ul className="divide-y divide-line px-5">
               {confirm.map((r) => {
                 const u = usage(r.company_id);
                 return (
-                  <li key={r.id} className="flex flex-wrap items-center gap-4 py-3.5">
-                    <div className="min-w-0 flex-1">
-                      <div className="truncate text-sm font-medium">{r.title}</div>
-                      <div className="text-[13px] text-violet-900/60">
-                        {r.company_name} · {r.location || "location n/a"} ·{" "}
-                        <a href={r.url} target="_blank" rel="noreferrer" className="text-fuchsia-700 hover:underline">
+                  <Row
+                    key={r.id}
+                    title={r.title}
+                    sub={
+                      <>
+                        {r.company_name} ·{" "}
+                        <a href={r.url} target="_blank" rel="noreferrer" className="text-accent hover:underline">
                           view posting
                         </a>
-                      </div>
-                    </div>
-                    {u && (
-                      <Badge color={u.remaining === 0 ? "red" : u.remaining === 1 ? "amber" : "gray"}>
-                        {u.remaining} of {u.limit} left this {u.windowDays}-day window
-                      </Badge>
-                    )}
-                    <div className="flex gap-2">
-                      <Button size="sm" variant="secondary" onClick={() => act(r.id, "decline", "Declined")} loading={busy === `${r.id}:decline`}>
-                        <X className="size-3.5" /> Skip
-                      </Button>
-                      <Button size="sm" variant="success" onClick={() => act(r.id, "approve", "Approved: tailoring and applying…")} loading={busy === `${r.id}:approve`}>
-                        <Check className="size-3.5" /> Apply
-                      </Button>
-                    </div>
-                  </li>
+                      </>
+                    }
+                    extra={u && <Badge tone={u.remaining === 0 ? "red" : u.remaining === 1 ? "amber" : "neutral"} className="mt-2">{u.remaining} of {u.limit} left this {u.windowDays}-day window</Badge>}
+                  >
+                    <Button size="sm" variant="ghost" onClick={() => act(r.id, "decline", "Skipped")} loading={b(r.id, "decline")}>
+                      Skip
+                    </Button>
+                    <Button size="sm" onClick={() => act(r.id, "approve", "Approved")} loading={b(r.id, "approve")}>
+                      Apply
+                    </Button>
+                  </Row>
                 );
               })}
             </ul>
-          )}
-        </Card>
+          </Card>
+        )}
 
-        <Card title={`Apply manually (${manual.length})`} description="CAPTCHAs, email verification, unsupported sites, or auto-apply turned off. Your tailored resume is ready for each.">
-          {manual.length === 0 ? (
-            <Empty icon={<Inbox className="size-8" />} title="All clear" />
-          ) : (
-            <ul className="divide-y divide-violet-50">
-              {manual.map((r) => (
-                <li key={r.id} className="py-3.5">
-                  <div className="flex flex-wrap items-start gap-4">
-                    <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
-                        <span className="truncate text-sm font-medium">{r.title}</span>
-                        <StatusBadge status={r.status} />
-                      </div>
-                      <div className="text-[13px] text-violet-900/60">
-                        {r.company_name} · {timeAgo(r.updated_at)}
-                      </div>
-                      {r.error && (
-                        <div className="mt-1.5 flex items-start gap-1.5 text-[13px] text-amber-800">
-                          <ShieldAlert className="mt-0.5 size-3.5 shrink-0" /> {r.error}
-                        </div>
-                      )}
-                    </div>
-                    <div className="flex flex-wrap gap-2">
-                      {r.resume_pdf && (
-                        <a href={`/api/files/${r.resume_pdf}?download`}>
-                          <Button size="sm" variant="secondary">
-                            <Download className="size-3.5" /> Resume
-                          </Button>
-                        </a>
-                      )}
-                      <a href={r.url} target="_blank" rel="noreferrer">
+        {manual.length > 0 && (
+          <Card title={`Finish these yourself (${manual.length})`} description="A CAPTCHA, sign-in, email code or unsupported site stopped Applyer. Your tailored resume is ready for each one." padded={false}>
+            <ul className="divide-y divide-line px-5">
+              {manual.map((r) => {
+                const signIn = /sign in|signed in|Accounts/i.test(r.error || "");
+                return (
+                  <Row key={r.id} title={r.title} sub={`${r.company_name} · ${timeAgo(r.updated_at)}`} extra={r.error && <p className="mt-2 text-[13px] leading-relaxed text-amber-700 dark:text-amber-400">{r.error}</p>}>
+                    {signIn && (
+                      <Link href="/accounts">
                         <Button size="sm" variant="secondary">
-                          <ExternalLink className="size-3.5" /> Open
+                          <KeyRound className="size-3.5" /> Sign in
                         </Button>
+                      </Link>
+                    )}
+                    {r.resume_pdf && (
+                      <a href={`/api/files/${r.resume_pdf}?download`}>
+                        <IconButton label="Download resume">
+                          <Download className="size-4" />
+                        </IconButton>
                       </a>
-                      <Button size="sm" variant="ghost" onClick={() => act(r.id, "retry", "Retrying…")} loading={busy === `${r.id}:retry`} title="Try auto-applying again">
-                        <RotateCcw className="size-3.5" />
+                    )}
+                    <IconButton label="Try again" onClick={() => act(r.id, "retry", "Trying again…")}>
+                      <RotateCcw className="size-4" />
+                    </IconButton>
+                    <a href={r.url} target="_blank" rel="noreferrer">
+                      <Button size="sm" variant="secondary">
+                        <ExternalLink className="size-3.5" /> Open
                       </Button>
-                      <Button size="sm" variant="success" onClick={() => act(r.id, "mark_applied", "Marked as applied")} loading={busy === `${r.id}:mark_applied`}>
-                        <Check className="size-3.5" /> I applied
-                      </Button>
-                    </div>
-                  </div>
-                </li>
-              ))}
+                    </a>
+                    <Button size="sm" onClick={() => act(r.id, "mark_applied", "Marked as applied")} loading={b(r.id, "mark_applied")}>
+                      <Check className="size-3.5" /> Done
+                    </Button>
+                  </Row>
+                );
+              })}
             </ul>
-          )}
-        </Card>
+          </Card>
+        )}
 
         <Card
           title="Notifications"
@@ -182,18 +180,19 @@ export default function Actions() {
               </Button>
             )
           }
+          padded={false}
         >
           {!notes?.length ? (
-            <Empty title="No notifications yet" />
+            <p className="px-5 pb-5 pt-3 text-sm text-muted">No notifications yet.</p>
           ) : (
-            <ul className="max-h-96 space-y-3 overflow-y-auto">
+            <ul className="max-h-96 divide-y divide-line overflow-y-auto px-5">
               {notes.map((n) => (
-                <li key={n.id} className="flex gap-3 text-sm">
-                  <span className={`mt-1.5 size-2 shrink-0 rounded-full ${n.read ? "bg-zinc-200" : "bg-fuchsia-500"}`} />
+                <li key={n.id} className="flex gap-3 py-3">
+                  <span className={`mt-1.5 size-2 shrink-0 rounded-full ${n.read ? "bg-line-strong" : "bg-accent"}`} />
                   <div className="min-w-0">
-                    <div className="font-medium text-violet-950">{n.title}</div>
-                    <div className="whitespace-pre-line text-[13px] text-violet-900/60">{n.body}</div>
-                    <div className="text-xs text-violet-900/40">{timeAgo(n.created_at)}</div>
+                    <div className="text-sm font-medium">{n.title}</div>
+                    <div className="whitespace-pre-line text-[13px] leading-relaxed text-muted">{n.body}</div>
+                    <div className="mt-0.5 text-xs text-faint">{timeAgo(n.created_at)}</div>
                   </div>
                 </li>
               ))}

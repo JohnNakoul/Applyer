@@ -51,5 +51,3 @@ Then, in the app:
 - `npx tsx worker/dev/smoke-scan.ts [url]`: read-only scan of real application forms (prints detected fields, never fills).
 - `npx tsx worker/dev/smoke-discover.ts`: job discovery + matching.
 - `npx tsx worker/dev/check-catalog.ts`: validates the majors/tracks catalog.
-
-Writing rules for AI-generated text come from [no-ai-slop](https://github.com/petergyang/no-ai-slop) (MIT), vendored in `.claude/skills/no-ai-slop`.

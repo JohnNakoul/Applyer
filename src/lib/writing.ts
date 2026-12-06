@@ -1,6 +1,6 @@
 /**
  * Writing rules for everything the AI writes on the user's behalf (resume bullets, cover letters,
- * form answers). Condensed from the no-ai-slop skill (.claude/skills/no-ai-slop, MIT, Peter Yang).
+ * form answers): plain, specific, no buzzwords, no invented facts.
  */
 export const BANNED_WORDS = [
   "delve", "foster", "leverage", "leveraged", "leveraging", "utilize", "utilized", "utilizing", "facilitate", "facilitated", "empower", "streamline", "streamlined",
@@ -11,7 +11,7 @@ export const BANNED_WORDS = [
 
 export const WEAK_OPENERS = ["responsible for", "worked on", "helped", "assisted with", "involved in", "participated in", "tasked with", "duties included"];
 
-export const WRITING_RULES = `Writing rules (no AI slop):
+export const WRITING_RULES = `Writing rules:
 - Plain, specific, human. Concrete facts, names, numbers and mechanisms beat abstractions.
 - Never use these words: ${BANNED_WORDS.slice(0, 26).join(", ")}, spearheaded, synergy, seamless, passionate.
 - No filler phrases ("it's worth noting", "in today's world", "at the end of the day", "in order to").

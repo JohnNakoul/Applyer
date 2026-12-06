@@ -3,10 +3,23 @@ import { htmlToText, decodeEntities, detectAts } from "./util";
 
 const UA = { "user-agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) Applyer/1.0", accept: "application/json" };
 
+export class RateLimited extends Error {}
+
 async function getJson<T>(url: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(url, { ...init, headers: { ...UA, ...(init?.headers || {}) } });
-  if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
-  return (await res.json()) as T;
+  // One patient retry on 429: Workday in particular rate-limits aggressively.
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const res = await fetch(url, { ...init, headers: { ...UA, ...(init?.headers || {}) } });
+    if (res.status === 429) {
+      if (attempt === 0) {
+        await new Promise((r) => setTimeout(r, 15000));
+        continue;
+      }
+      throw new RateLimited(`rate-limited by ${new URL(url).host}`);
+    }
+    if (!res.ok) throw new Error(`HTTP ${res.status} for ${url}`);
+    return (await res.json()) as T;
+  }
+  throw new RateLimited(`rate-limited by ${new URL(url).host}`);
 }
 
 // ---------------- Greenhouse ----------------
@@ -175,4 +188,20 @@ export async function fetchDescription(url: string): Promise<string | null> {
     /* ignore */
   }
   return null;
+}
+
+/** Last resort for client-rendered career sites: read the page text in a headless browser. */
+export async function browserDescription(url: string): Promise<string | null> {
+  const { renderBrowser } = await import("../browser");
+  const page = await (await renderBrowser()).newPage();
+  try {
+    await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
+    await page.waitForTimeout(5000);
+    const text = (await page.evaluate(`(document.querySelector('main') || document.body).innerText.slice(0, 15000)`)) as string;
+    return text && text.length > 400 ? text : null;
+  } catch {
+    return null;
+  } finally {
+    await page.close().catch(() => {});
+  }
 }

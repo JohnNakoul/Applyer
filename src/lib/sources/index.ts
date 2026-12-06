@@ -2,7 +2,9 @@ import { all, log, run } from "../db";
 import type { Company, Settings } from "../types";
 import { fetchSimplify } from "./simplify";
 import { fetchAdzuna } from "./adzuna";
-import { fetchGreenhouse, fetchLever, fetchAshby, fetchWorkday } from "./boards";
+import { fetchLinkedIn, LinkedInSignedOut } from "./linkedin";
+import { fetchPortals } from "./portals";
+import { fetchGreenhouse, fetchLever, fetchAshby, fetchWorkday, RateLimited } from "./boards";
 import { classifyJobType, detectAts } from "./util";
 
 export type DiscoveredJob = {
@@ -66,8 +68,29 @@ export async function discoverJobs(settings: Settings): Promise<number> {
     }
   }
 
+  if (settings.search.sources.portals) {
+    const selected = new Set(companies.filter((c) => c.enabled).map((c) => c.name));
+    try {
+      const jobs = await fetchPortals(settings, selected);
+      for (const j of jobs) j.companyId = companies.find((c) => c.name === j.companyName)?.id ?? null;
+      found.push(...jobs);
+    } catch (e) {
+      log("warn", `Big-tech portal search failed: ${e}`);
+    }
+  }
+
+  if (settings.search.sources.linkedin) {
+    try {
+      found.push(...(await fetchLinkedIn(settings)));
+    } catch (e) {
+      log(e instanceof LinkedInSignedOut ? "warn" : "error", `LinkedIn search: ${e instanceof Error ? e.message : e}`);
+    }
+  }
+
   if (settings.search.sources.companyBoards) {
+    let workdayBackoff = false;
     for (const c of companies.filter((c) => c.enabled && c.ats !== "custom")) {
+      if (workdayBackoff && c.ats === "workday") continue; // once Workday rate-limits us, leave the rest for the next run
       try {
         let jobs: DiscoveredJob[] = [];
         if (c.ats === "greenhouse" && c.board) jobs = await fetchGreenhouse(c.board, c.name);
@@ -81,6 +104,12 @@ export async function discoverJobs(settings: Settings): Promise<number> {
         found.push(...jobs);
         run("UPDATE companies SET last_fetched_at = datetime('now'), last_error = NULL, verified = 1 WHERE id = ?", c.id);
       } catch (e) {
+        if (e instanceof RateLimited) {
+          // Not a broken config: skip this run, try again next time.
+          log("info", `${c.name}: ${e.message}; will retry next run.`);
+          if (c.ats === "workday") workdayBackoff = true;
+          continue;
+        }
         run("UPDATE companies SET last_fetched_at = datetime('now'), last_error = ? WHERE id = ?", String(e).slice(0, 300), c.id);
         log("warn", `Fetching ${c.name} (${c.ats}) failed: ${e}`);
       }

@@ -42,8 +42,11 @@ function client(s: Settings["llm"]) {
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
+export type ChatMessage = { role: "system" | "user" | "assistant"; content: string | ContentPart[] };
+
 export async function chat(
-  messages: { role: "system" | "user" | "assistant"; content: string }[],
+  messages: ChatMessage[],
   opts: { json?: boolean; temperature?: number; llm?: Settings["llm"] } = {},
 ): Promise<string> {
   const cfg = opts.llm ?? getSettings().llm;
@@ -54,7 +57,7 @@ export async function chat(
     try {
       const res = await c.chat.completions.create({
         model,
-        messages,
+        messages: messages as never,
         temperature: opts.temperature ?? 0.3,
         ...(opts.json && cfg.provider !== "anthropic" ? { response_format: { type: "json_object" as const } } : {}),
       });
@@ -85,6 +88,19 @@ export async function chatJSON<T>(system: string, user: string, opts: { temperat
     { json: true, ...opts },
   );
   return parseJsonLoose<T>(text);
+}
+
+/** JSON reply for a prompt that includes images (e.g. a page of a resume). Needs a vision-capable model (Gemini is). */
+export async function chatJSONWithImages<T>(system: string, text: string, imagesPng: Buffer[], opts: { temperature?: number } = {}): Promise<T> {
+  const content: ContentPart[] = [{ type: "text", text }, ...imagesPng.map((b) => ({ type: "image_url" as const, image_url: { url: `data:image/png;base64,${b.toString("base64")}` } }))];
+  const reply = await chat(
+    [
+      { role: "system", content: `${system}\n\nRespond with a single valid JSON object only. No markdown, no commentary.` },
+      { role: "user", content },
+    ],
+    { json: true, ...opts },
+  );
+  return parseJsonLoose<T>(reply);
 }
 
 export function parseJsonLoose<T>(text: string): T {

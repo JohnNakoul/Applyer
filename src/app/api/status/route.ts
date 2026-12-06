@@ -25,6 +25,7 @@ export async function GET() {
     logs: all("SELECT level, message, created_at FROM logs ORDER BY id DESC LIMIT 40"),
     career: s.career,
     setup: {
+      setupDone: s.setupDone,
       onboarded: s.career.onboarded,
       llm: !!s.llm.apiKey || s.llm.provider === "ollama",
       resume: bank.items.length > 0,

@@ -2,6 +2,7 @@ import { kvGet, kvSet } from "./db";
 import type { Profile, ResumeBank, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = {
+  setupDone: false,
   career: { onboarded: false, major: "cs", tracks: ["big_tech"] },
   llm: { provider: "gemini", apiKey: "", model: "gemini-flash-latest" },
   search: {
@@ -26,7 +27,7 @@ export const DEFAULT_SETTINGS: Settings = {
     countries: ["US", "Canada", "Remote"],
     postedWithinDays: 21,
     companyScope: "selected",
-    sources: { simplifyInternships: true, simplifyNewGrad: true, companyBoards: true, adzuna: false },
+    sources: { simplifyInternships: true, simplifyNewGrad: true, companyBoards: true, adzuna: false, portals: true, linkedin: false },
     adzuna: { appId: "", appKey: "" },
     requireNoSponsorshipIssue: false,
   },
@@ -50,7 +51,10 @@ export const DEFAULT_SETTINGS: Settings = {
     maxPerDay: 30,
     delaySeconds: 45,
     coverLetter: "when_required",
+    tryOtherSites: true,
+    linkedinMaxPerDay: 15,
   },
+  resumeTemplate: { id: "jake", accent: "#2b59c3" },
   coverLetterTailoring: { source: "base", strength: "light" },
   schedule: { enabled: false, intervalMinutes: 60 },
   notifications: {

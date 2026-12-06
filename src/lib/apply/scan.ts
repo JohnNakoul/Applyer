@@ -16,7 +16,8 @@ export type Field = {
   value?: string;
 };
 
-export const SCAN_JS = String.raw`(() => {
+export const SCAN_JS = String.raw`((rootSel) => {
+  const scope = (rootSel && document.querySelector(rootSel)) || document;
   let n = Number(document.body.dataset.applyerN || 0);
   const out = [];
   const clean = (t) => (t || '').replace(/\s+/g, ' ').trim();
@@ -67,7 +68,7 @@ export const SCAN_JS = String.raw`(() => {
   const stripReq = (l) => clean(l.replace(/[*✱]/g, '').replace(/\(required\)/i, ''));
 
   const groups = new Map();
-  const els = Array.from(document.querySelectorAll('input, textarea, select, button[aria-haspopup="listbox"]'));
+  const els = Array.from(scope.querySelectorAll('input, textarea, select, button[aria-haspopup="listbox"]'));
   for (const el of els) {
     const tag = el.tagName.toLowerCase();
     const type = (el.getAttribute('type') || (tag === 'input' ? 'text' : tag)).toLowerCase();
@@ -175,7 +176,7 @@ export const SCAN_JS = String.raw`(() => {
 
   // Yes/No answered with buttons (e.g. Ashby)
   const btnParents = new Map();
-  for (const b of document.querySelectorAll('button')) {
+  for (const b of scope.querySelectorAll('button')) {
     if (!/^(yes|no)$/i.test(textOf(b)) || !visible(b)) continue;
     const p = b.parentElement;
     if (!btnParents.has(p)) btnParents.set(p, []);
@@ -191,7 +192,7 @@ export const SCAN_JS = String.raw`(() => {
 
   document.body.dataset.applyerN = String(n);
   return out;
-})()`;
+})`;
 
 export const CAPTCHA_JS = String.raw`(() => {
   const vis = (el) => { const r = el.getBoundingClientRect(); return r.width > 30 && r.height > 30 && getComputedStyle(el).visibility !== 'hidden'; };

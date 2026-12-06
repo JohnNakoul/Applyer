@@ -163,7 +163,6 @@ const EXTRA: CompanySeed[] = [
   own("Electronic Arts", "https://www.ea.com/careers", ["EA"]),
   own("Ubisoft", "https://www.ubisoft.com/en-us/company/careers"),
   own("Activision Blizzard", "https://careers.activisionblizzard.com/", ["Blizzard", "Activision"]),
-  own("Disney", "https://jobs.disneycareers.com/", ["The Walt Disney Company"]),
   // Design & marketing agencies
   own("IDEO", "https://www.ideo.com/careers"),
   own("Pentagram", "https://www.pentagram.com/about"),

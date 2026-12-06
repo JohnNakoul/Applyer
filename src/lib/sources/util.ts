@@ -34,7 +34,16 @@ export function classifyJobType(title: string): "intern" | "new_grad" | "other" 
   return "other";
 }
 
-export type AtsKind = "greenhouse" | "lever" | "ashby" | "workday" | "other";
+export type AtsKind = "greenhouse" | "lever" | "ashby" | "workday" | "linkedin" | "portal" | "other";
+
+/** Big-tech career portals that need you to be signed in to apply. */
+export const PORTAL_HOSTS: Record<string, string> = {
+  "google.com": "Google",
+  "amazon.jobs": "Amazon",
+  "metacareers.com": "Meta",
+  "careers.microsoft.com": "Microsoft",
+  "jobs.apple.com": "Apple",
+};
 
 export function detectAts(url: string): AtsKind {
   const u = url.toLowerCase();
@@ -42,6 +51,8 @@ export function detectAts(url: string): AtsKind {
   if (u.includes("jobs.lever.co")) return "lever";
   if (u.includes("ashbyhq.com") || /[?&]ashby_jid=/.test(u)) return "ashby";
   if (u.includes("myworkdayjobs.com") || u.includes("myworkdaysite.com")) return "workday";
+  if (/linkedin\.com\/jobs\/view\//.test(u)) return "linkedin";
+  if (/google\.com\/about\/careers|amazon\.jobs|metacareers\.com|careers\.microsoft\.com|jobs\.apple\.com/.test(u)) return "portal";
   return "other";
 }
 

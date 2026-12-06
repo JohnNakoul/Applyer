@@ -14,7 +14,8 @@ export async function renderBrowser(): Promise<Browser> {
 }
 
 export async function applyContext(headless: boolean): Promise<BrowserContext> {
-  if (g.__applyCtx && g.__applyCtx.headless === headless) {
+  // A visible window (e.g. you signing in) is reused for everything until you close it.
+  if (g.__applyCtx && (g.__applyCtx.headless === headless || !g.__applyCtx.headless)) {
     try {
       g.__applyCtx.ctx.pages(); // throws if closed
       return g.__applyCtx.ctx;
@@ -40,4 +41,12 @@ export async function closeBrowsers() {
   await g.__renderBrowser?.close().catch(() => {});
   g.__applyCtx = undefined;
   g.__renderBrowser = undefined;
+}
+
+/** Open a visible browser window on a sign-in page, using the same saved profile Applyer applies with. */
+export async function openSignIn(url: string) {
+  const ctx = await applyContext(false);
+  const page = await ctx.newPage();
+  await page.goto(url, { waitUntil: "domcontentloaded", timeout: 60000 }).catch(() => {});
+  await page.bringToFront().catch(() => {});
 }

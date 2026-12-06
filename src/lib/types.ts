@@ -96,6 +96,8 @@ export type LlmProvider = "gemini" | "groq" | "openrouter" | "deepseek" | "ollam
 export type TailorMode = "select" | "rewrite" | "aggressive";
 
 export type Settings = {
+  /** First-launch setup finished. */
+  setupDone: boolean;
   career: { onboarded: boolean; major: string; customMajor?: string; tracks: string[] };
   llm: { provider: LlmProvider; apiKey: string; model: string; baseURL?: string };
   search: {
@@ -106,7 +108,7 @@ export type Settings = {
     postedWithinDays: number;
     /** Which companies aggregator listings (SimplifyJobs) may apply to. */
     companyScope: "selected" | "all";
-    sources: { simplifyInternships: boolean; simplifyNewGrad: boolean; companyBoards: boolean; adzuna: boolean };
+    sources: { simplifyInternships: boolean; simplifyNewGrad: boolean; companyBoards: boolean; adzuna: boolean; portals: boolean; linkedin: boolean };
     /** Free API key from developer.adzuna.com: broad US/Canada job search across all fields. */
     adzuna: { appId: string; appKey: string };
     requireNoSponsorshipIssue: boolean;
@@ -133,7 +135,13 @@ export type Settings = {
     maxPerDay: number;
     delaySeconds: number;
     coverLetter: "never" | "when_required" | "always";
+    /** Try the step-by-step form engine on career sites without a dedicated adapter. */
+    tryOtherSites: boolean;
+    /** LinkedIn Easy Apply is opt-in and capped separately (LinkedIn restricts accounts that automate). */
+    linkedinMaxPerDay: number;
   };
+  /** Resume look (Jake's Resume by default). */
+  resumeTemplate: { id: "jake" | "classic" | "modern" | "compact" | "twocol" | "custom"; accent: string };
   /** How cover letters are written when one is used (see apply.coverLetter for when). */
   coverLetterTailoring: { source: "base" | "scratch"; strength: "light" | "full" };
   schedule: { enabled: boolean; intervalMinutes: number };

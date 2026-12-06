@@ -1,0 +1,44 @@
+import { bad, dynamic } from "@/lib/api";
+import { renderBrowser } from "@/lib/browser";
+import { mainResume } from "@/lib/resume/tailor";
+import { getCustomTemplate } from "@/lib/resume/customTemplate";
+import { renderTemplate, TEMPLATES, type TemplateId } from "@/lib/resume/templates";
+import { getBank, getProfile, getSettings } from "@/lib/store";
+import type { Profile, TailoredResume } from "@/lib/types";
+
+const SAMPLE: TailoredResume = {
+  experiences: [
+    { id: "s1", kind: "experience", title: "Software Engineering Intern", organization: "Shopify", location: "Toronto, ON", startDate: "May 2025", endDate: "Aug 2025", technologies: ["Ruby", "React"], bullets: ["Built a checkout analytics service in Ruby on Rails used by 40 merchant teams", "Cut page load time by 32% by moving rendering to the server", "Wrote integration tests that caught 3 release-blocking bugs"] },
+    { id: "s2", kind: "experience", title: "Research Assistant", organization: "University Lab", location: "Waterloo, ON", startDate: "Jan 2025", endDate: "Apr 2025", technologies: ["Python"], bullets: ["Trained a text classifier on 120K documents with 91% accuracy", "Automated data cleaning, saving the team 6 hours a week"] },
+  ],
+  projects: [{ id: "s3", kind: "project", title: "Campus Marketplace", startDate: "2024", endDate: "", technologies: ["TypeScript", "Next.js", "PostgreSQL"], bullets: ["Built a marketplace for used textbooks with 300 student users", "Added full-text search and image uploads"] }],
+  skills: [
+    { name: "Languages", items: ["Python", "TypeScript", "Java", "SQL"] },
+    { name: "Frameworks", items: ["React", "Next.js", "Rails"] },
+  ],
+  education: [{ school: "University of Waterloo", degree: "Bachelor of Applied Science", field: "Computer Engineering", startDate: "Sep 2023", endDate: "May 2027", gpa: "3.8" }],
+  extras: [],
+};
+const SAMPLE_PROFILE = { firstName: "Alex", lastName: "Morgan", email: "alex@example.com", phone: "+1 555 010 0100", address: { city: "Toronto", region: "ON", country: "Canada" }, links: { linkedin: "linkedin.com/in/alexm", github: "github.com/alexm" } } as Profile;
+
+/** PNG thumbnail of a template, using your own resume when you have one. */
+export async function GET(req: Request, { params }: { params: Promise<{ id: string }> }) {
+  await dynamic();
+  const raw = (await params).id;
+  // "yours" = your uploaded template ("/custom" is the upload endpoint).
+  const id = (raw === "yours" ? "custom" : raw) as TemplateId;
+  const custom = id === "custom" ? getCustomTemplate() : null;
+  if (!TEMPLATES.some((t) => t.id === id) && !custom) return bad("Unknown template", 404);
+  const accent = new URL(req.url).searchParams.get("accent") || getSettings().resumeTemplate.accent;
+  const bank = getBank();
+  const mine = bank.items.length > 0;
+  const html = renderTemplate({ id, accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#2b59c3", customHtml: custom?.html }, mine ? mainResume(bank, getSettings().tailoring) : SAMPLE, mine ? getProfile() : SAMPLE_PROFILE);
+  const page = await (await renderBrowser()).newPage({ viewport: { width: 816, height: 1056 }, deviceScaleFactor: 1 });
+  try {
+    await page.setContent(`<div style="padding:48px 52px">${html}</div>`);
+    const png = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: 816, height: 1056 } });
+    return new Response(new Uint8Array(png), { headers: { "content-type": "image/png", "cache-control": "no-store" } });
+  } finally {
+    await page.close();
+  }
+}

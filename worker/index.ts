@@ -4,7 +4,7 @@
  * Start with: npm run worker   (or npm run dev, which starts the UI and the worker together)
  */
 import { all, kvGet, kvSet, log, run } from "../src/lib/db";
-import { closeBrowsers } from "../src/lib/browser";
+import { closeBrowsers, openSignIn } from "../src/lib/browser";
 import { createApplications, matchNewJobs, processApplication, processQueue, runCycle } from "../src/lib/pipeline";
 import { discoverJobs } from "../src/lib/sources/index";
 import { getSettings } from "../src/lib/store";
@@ -27,6 +27,9 @@ async function handle(cmd: Command) {
       await createApplications();
     } else if (cmd.type === "process_application") {
       await processApplication(Number(payload.id));
+    } else if (cmd.type === "open_signin") {
+      await openSignIn(String(payload.url));
+      log("info", `Opened a sign-in window for ${payload.site}. Sign in, then close the window.`);
     } else if (cmd.type === "process_queue") {
       await processQueue(getSettings());
     }

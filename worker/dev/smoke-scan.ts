@@ -16,7 +16,7 @@ async function firstJob(): Promise<string[]> {
     const page = await browser.newPage();
     await page.goto(url, { waitUntil: "domcontentloaded", timeout: 45000 });
     await page.waitForTimeout(4000);
-    const fields = (await page.evaluate(SCAN_JS)) as Field[];
+    const fields = (await page.evaluate(`(${SCAN_JS})(null)`)) as Field[];
     console.log(`\n=== ${url}\n${fields.length} fields`);
     for (const f of fields) console.log(`${f.required ? "*" : " "} [${f.kind}] ${f.label.slice(0, 90)}${f.options ? `  {${f.options.slice(0, 6).join(" | ")}${f.options.length > 6 ? " …" : ""}}` : ""}`);
     await page.close();

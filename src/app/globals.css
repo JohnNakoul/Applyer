@@ -1,45 +1,126 @@
 @import "tailwindcss";
 
+/*
+ * Design tokens. Every component uses these semantic colors (bg-surface, text-muted, border-line…),
+ * so light/dark mode and a future mobile app share one palette.
+ */
 @theme inline {
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
-  --font-display: var(--font-bricolage);
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-subtle: var(--subtle);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-ink: var(--ink);
+  --color-muted: var(--muted);
+  --color-faint: var(--faint);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-accent-soft: var(--accent-soft);
+  --color-accent-ink: var(--accent-ink);
 }
 
 :root {
   color-scheme: light;
+  --bg: #f7f7f5;
+  --surface: #ffffff;
+  --subtle: #f2f2ef;
+  --line: #e7e6e2;
+  --line-strong: #d6d5d0;
+  --ink: #191918;
+  --muted: #6b6a65;
+  --faint: #a3a29c;
+  --accent: #2f6bf2;
+  --accent-hover: #2459d6;
+  --accent-soft: #ebf1fe;
+  --accent-ink: #1d4fc4;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    color-scheme: dark;
+    --bg: #111112;
+    --surface: #19191b;
+    --subtle: #212124;
+    --line: #2b2b2f;
+    --line-strong: #3a3a3f;
+    --ink: #f1f0ec;
+    --muted: #a3a29c;
+    --faint: #6f6e69;
+    --accent: #5b8cff;
+    --accent-hover: #7aa2ff;
+    --accent-soft: #1b2440;
+    --accent-ink: #9ab8ff;
+  }
+}
+
+html {
+  -webkit-text-size-adjust: 100%;
+  -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  background:
-    radial-gradient(1200px 500px at 85% -10%, rgba(236, 72, 153, 0.08), transparent 60%),
-    radial-gradient(900px 500px at 20% -20%, rgba(124, 58, 237, 0.1), transparent 60%),
-    #faf8ff;
-  background-attachment: fixed;
-  color: #1c1530;
+  background: var(--bg);
+  color: var(--ink);
+  font-feature-settings: "cv11", "ss01";
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: #d6cfee transparent;
+  scrollbar-color: var(--line-strong) transparent;
 }
 
-.brand-gradient {
-  background-image: linear-gradient(120deg, #7c3aed 0%, #db2777 55%, #f97316 100%);
-}
-.brand-text {
-  background-image: linear-gradient(120deg, #7c3aed 0%, #db2777 55%, #f97316 100%);
-  -webkit-background-clip: text;
-  background-clip: text;
-  color: transparent;
+::selection {
+  background: var(--accent-soft);
 }
 
-/* Confetti */
+/* Smooth, quiet motion */
+@keyframes fade-up {
+  from {
+    opacity: 0;
+    transform: translateY(6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+  to {
+    transform: none;
+  }
+}
+@keyframes slide-in {
+  from {
+    transform: translateX(24px);
+    opacity: 0;
+  }
+  to {
+    transform: none;
+    opacity: 1;
+  }
+}
+@utility fade-up {
+  animation: fade-up 0.28s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@utility sheet-up {
+  animation: sheet-up 0.3s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+@utility slide-in {
+  animation: slide-in 0.28s cubic-bezier(0.2, 0.8, 0.3, 1) both;
+}
+
+/* Small celebration when something gets sent */
 .confetti-piece {
   position: fixed;
   top: -12px;
-  width: 9px;
-  height: 14px;
+  width: 8px;
+  height: 12px;
   border-radius: 2px;
   z-index: 100;
   pointer-events: none;
@@ -48,29 +129,18 @@ body {
 @keyframes confetti-fall {
   to {
     transform: translate3d(var(--dx, 0), 105vh, 0) rotate(var(--rot, 540deg));
-    opacity: 0.9;
   }
 }
 
-@keyframes pop-in {
-  from {
-    transform: translateY(8px) scale(0.98);
-    opacity: 0;
-  }
-  to {
-    transform: none;
-    opacity: 1;
-  }
-}
-.pop-in {
-  animation: pop-in 0.25s ease-out both;
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
 }
 
 @media (prefers-reduced-motion: reduce) {
+  * {
+    animation-duration: 0.01ms !important;
+  }
   .confetti-piece {
     display: none;
-  }
-  .pop-in {
-    animation: none;
   }
 }

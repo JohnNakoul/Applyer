@@ -1,9 +1,9 @@
 "use client";
 
-import { Briefcase, ExternalLink, EyeOff, Radar, Search, Send, Undo2 } from "lucide-react";
+import { Briefcase, ExternalLink, EyeOff, Radar, Search, Send, Undo2, Zap } from "lucide-react";
 import { useEffect, useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
-import { Badge, Button, Card, cx, Empty, Input, PageHeader, StatusBadge, timeAgo } from "@/components/ui";
+import { Badge, Button, Card, Empty, IconButton, Input, Loading, PageHeader, Segmented, StatusBadge, timeAgo } from "@/components/ui";
 
 type Job = {
   id: string;
@@ -18,36 +18,28 @@ type Job = {
   discovered_at: string;
   status: string;
   match_reason: string | null;
-  application_id: number | null;
   application_status: string | null;
 };
 
-const TABS = [
-  { value: "matched", label: "Matching" },
-  { value: "ignored", label: "Filtered out" },
-  { value: "all", label: "All" },
-];
-
-const ATS_LABEL: Record<string, { label: string; auto: boolean }> = {
-  greenhouse: { label: "Greenhouse", auto: true },
-  lever: { label: "Lever", auto: true },
-  ashby: { label: "Ashby", auto: true },
-  workday: { label: "Workday (beta)", auto: true },
-  other: { label: "Other site", auto: false },
+const HOW: Record<string, { label: string; auto: boolean }> = {
+  greenhouse: { label: "Auto-apply", auto: true },
+  lever: { label: "Auto-apply", auto: true },
+  ashby: { label: "Auto-apply", auto: true },
+  workday: { label: "Auto-apply (beta)", auto: true },
+  linkedin: { label: "LinkedIn Easy Apply", auto: true },
+  portal: { label: "Needs sign-in", auto: true },
+  other: { label: "Company site", auto: false },
 };
 
 export default function Jobs() {
-  const [tab, setTab] = useState("matched");
+  const [tab, setTab] = useState<"matched" | "ignored" | "all">("matched");
   const [q, setQ] = useState("");
   const [debounced, setDebounced] = useState("");
   useEffect(() => {
     const t = setTimeout(() => setDebounced(q), 250);
     return () => clearTimeout(t);
   }, [q]);
-  const { data, reload } = useApi<{ rows: Job[]; counts: { status: string; n: number }[]; total: number }>(
-    `/api/jobs?status=${tab}&q=${encodeURIComponent(debounced)}`,
-    { poll: 15000 },
-  );
+  const { data, reload } = useApi<{ rows: Job[]; counts: { status: string; n: number }[]; total: number }>(`/api/jobs?status=${tab}&q=${encodeURIComponent(debounced)}`, { poll: 15000 });
   const count = (s: string) => (s === "all" ? data?.total : data?.counts.find((c) => c.status === s)?.n) ?? 0;
 
   const act = async (id: string, action: string, msg: string) => {
@@ -64,74 +56,82 @@ export default function Jobs() {
     <>
       <PageHeader
         title="Jobs"
-        description="Postings found from your companies' job boards and the SimplifyJobs internship / new-grad lists."
+        description="Postings Applyer found for you."
         actions={
-          <Button variant="secondary" onClick={async () => (await send("/api/run", "POST", { type: "discover" }), toast("Searching for new jobs…"))}>
+          <Button variant="secondary" onClick={async () => (await send("/api/run", "POST", { type: "discover" }), toast("Looking for new jobs…"))}>
             <Radar className="size-4" /> Find jobs now
           </Button>
         }
       />
-      <div className="mb-4 flex flex-wrap items-center gap-3">
-        <div className="flex rounded-lg border border-violet-100 bg-white p-0.5">
-          {TABS.map((t) => (
-            <button
-              key={t.value}
-              onClick={() => setTab(t.value)}
-              className={cx("rounded-md px-3 py-1.5 text-[13px] font-medium", tab === t.value ? "bg-[#1b1236] text-white" : "text-violet-900/70 hover:text-violet-950")}
-            >
-              {t.label} <span className="opacity-60">{count(t.value).toLocaleString()}</span>
-            </button>
-          ))}
-        </div>
-        <div className="relative w-72">
-          <Search className="absolute left-3 top-2.5 size-4 text-violet-900/40" />
-          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className="pl-9" />
+      <div className="mb-4 flex flex-col gap-2.5 sm:flex-row sm:items-center">
+        <Segmented
+          value={tab}
+          onChange={setTab}
+          options={[
+            { value: "matched", label: `Matching ${count("matched")}` },
+            { value: "ignored", label: `Filtered ${count("ignored")}` },
+            { value: "all", label: "All" },
+          ]}
+        />
+        <div className="relative flex-1 sm:max-w-xs">
+          <Search className="pointer-events-none absolute left-3.5 top-3 size-4 text-faint" />
+          <Input value={q} onChange={(e) => setQ(e.target.value)} placeholder="Search company or role" className="pl-10" />
         </div>
       </div>
 
-      <Card className="overflow-hidden [&>div]:p-0">
-        {!data?.rows.length ? (
-          <Empty icon={<Briefcase className="size-8" />} title={tab === "matched" ? "No matching jobs yet" : "Nothing here"}>
-            Press “Find jobs now”, or widen your search in Settings.
+      {!data ? (
+        <Loading />
+      ) : !data.rows.length ? (
+        <Card>
+          <Empty icon={<Briefcase className="size-5" />} title={tab === "matched" ? "No matching jobs yet" : "Nothing here"}>
+            Press Find jobs now, or widen your search in Settings.
           </Empty>
-        ) : (
-          <ul className="divide-y divide-violet-50">
+        </Card>
+      ) : (
+        <Card padded={false}>
+          <ul className="divide-y divide-line">
             {data.rows.map((j) => {
-              const ats = ATS_LABEL[j.ats || "other"] ?? ATS_LABEL.other;
+              const how = HOW[j.ats || "other"] ?? HOW.other;
+              const canApply = !j.application_status || ["failed", "declined", "skipped"].includes(j.application_status);
               return (
-                <li key={j.id} className="flex flex-wrap items-center gap-4 px-5 py-3">
+                <li key={j.id} className="flex flex-col gap-3 px-5 py-4 sm:flex-row sm:items-center">
                   <div className="min-w-0 flex-1">
-                    <div className="flex items-center gap-2">
-                      <span className="truncate text-sm font-medium text-violet-950">{j.title}</span>
-                      {j.job_type === "intern" && <Badge color="blue">Intern</Badge>}
-                      {j.job_type === "new_grad" && <Badge color="indigo">New grad</Badge>}
+                    <div className="flex items-start gap-2">
+                      <span className="text-sm font-medium leading-snug">{j.title}</span>
                     </div>
-                    <div className="truncate text-[13px] text-violet-900/60">
-                      {j.company_name} · {j.location || "n/a"} · posted {timeAgo(j.posted_at || j.discovered_at)}
+                    <div className="mt-0.5 truncate text-[13px] text-muted">
+                      {j.company_name} · {j.location || "Location not listed"} · {timeAgo(j.posted_at || j.discovered_at)}
                     </div>
-                    {j.status === "ignored" && j.match_reason && <div className="text-xs text-violet-900/40">Filtered: {j.match_reason}</div>}
+                    <div className="mt-2 flex flex-wrap gap-1.5">
+                      {j.job_type === "intern" && <Badge tone="accent">Internship</Badge>}
+                      {j.job_type === "new_grad" && <Badge tone="accent">New grad</Badge>}
+                      <Badge tone={how.auto ? "green" : "neutral"}>
+                        {how.auto && <Zap className="size-3" />}
+                        {how.label}
+                      </Badge>
+                      {j.application_status && <StatusBadge status={j.application_status} />}
+                    </div>
+                    {j.status === "ignored" && j.match_reason && <div className="mt-1.5 text-xs text-faint">Filtered out: {j.match_reason}</div>}
                   </div>
-                  <Badge color={ats.auto ? "green" : "gray"}>{ats.auto ? `Auto · ${ats.label}` : "Manual apply"}</Badge>
-                  {j.application_status && <StatusBadge status={j.application_status} />}
-                  <div className="flex gap-1.5">
+                  <div className="flex items-center gap-1.5">
                     <a href={j.url} target="_blank" rel="noreferrer">
-                      <Button size="sm" variant="ghost" title="Open posting">
-                        <ExternalLink className="size-3.5" />
-                      </Button>
+                      <IconButton label="Open posting">
+                        <ExternalLink className="size-4" />
+                      </IconButton>
                     </a>
                     {j.status === "ignored" ? (
-                      <Button size="sm" variant="ghost" onClick={() => act(j.id, "restore", "Moved to matching")} title="Restore">
-                        <Undo2 className="size-3.5" />
-                      </Button>
+                      <IconButton label="Move back to matching" onClick={() => act(j.id, "restore", "Moved back")}>
+                        <Undo2 className="size-4" />
+                      </IconButton>
                     ) : (
                       !j.application_status && (
-                        <Button size="sm" variant="ghost" onClick={() => act(j.id, "ignore", "Hidden")} title="Not interested">
-                          <EyeOff className="size-3.5" />
-                        </Button>
+                        <IconButton label="Not interested" onClick={() => act(j.id, "ignore", "Hidden")}>
+                          <EyeOff className="size-4" />
+                        </IconButton>
                       )
                     )}
-                    {(!j.application_status || ["failed", "declined", "skipped"].includes(j.application_status)) && (
-                      <Button size="sm" variant="secondary" onClick={() => act(j.id, "apply", "Queued: tailoring and applying…")}>
+                    {canApply && (
+                      <Button size="sm" variant="secondary" onClick={() => act(j.id, "apply", "Queued")}>
                         <Send className="size-3.5" /> Apply
                       </Button>
                     )}
@@ -140,8 +140,8 @@ export default function Jobs() {
               );
             })}
           </ul>
-        )}
-      </Card>
+        </Card>
+      )}
     </>
   );
 }

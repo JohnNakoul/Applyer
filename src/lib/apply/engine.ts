@@ -33,11 +33,11 @@ async function hasCaptcha(page: Page) {
 }
 
 /** Scan, decide and fill every field on the current page. Two passes, since answers can reveal follow-up questions. */
-export async function fillPage(page: Page, ctx: FillContext, all: Answer[]): Promise<string[]> {
+export async function fillPage(page: Page, ctx: FillContext, all: Answer[], root?: string): Promise<string[]> {
   const errors: string[] = [];
   const done = new Set(all.map((a) => a.key));
   for (let pass = 0; pass < 2; pass++) {
-    const fields = (await scanFields(page)).filter((f) => !done.has(f.key));
+    const fields = (await scanFields(page, root)).filter((f) => !done.has(f.key));
     if (!fields.length) break;
     // Upload files first: many ATS parse the resume and prefill fields.
     const answers = await decideAnswers(fields, ctx);
@@ -144,7 +144,7 @@ export async function applyToJob(
 ): Promise<ApplyResult> {
   const ats = detectAts(url);
   const answers: Answer[] = [];
-  if (ats === "other") {
+  if (ats === "other" && !s.apply.tryOtherSites) {
     return { status: "manual_required", reason: "This site doesn't have an auto-apply adapter yet. Your tailored resume is ready.", answers };
   }
 
@@ -167,6 +167,14 @@ export async function applyToJob(
       const { workdayFlow } = await import("./workday");
       return await workdayFlow(page, ctx, s, appId, answers);
     }
+    if (ats === "linkedin") {
+      const { linkedinFlow } = await import("./linkedin");
+      return await linkedinFlow(page, ctx, s, appId, answers);
+    }
+    if (ats === "portal" || ats === "other") {
+      const { multiStepFlow } = await import("./multistep");
+      return await multiStepFlow(page, ctx, s, appId, answers, { portal: ats === "portal" });
+    }
     return await singlePageFlow(page, ctx, s, appId, answers);
   } catch (e) {
     const screenshot = await shot(page, appId, "stopped");
@@ -177,4 +185,4 @@ export async function applyToJob(
   }
 }
 
-export { NeedsHuman, shot, hasCaptcha, pause };
+export { NeedsHuman, shot, hasCaptcha, pause, clickSubmit, waitForOutcome, CONFIRM_RE };
