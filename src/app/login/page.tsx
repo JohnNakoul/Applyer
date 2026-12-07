@@ -75,37 +75,38 @@ export default function Login() {
   };
 
   return (
-    <div className="flex min-h-dvh items-center justify-center bg-bg px-5 py-10">
+    <div className="flex min-h-dvh items-center justify-center bg-bg px-5 py-6">
       <div className="fade-up w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <span className="flex size-12 items-center justify-center rounded-2xl bg-ink text-bg">
+        <div className="mb-6 flex flex-col items-center text-center">
+          <span className="flex size-10 items-center justify-center rounded-xl bg-ink text-bg">
             <Sparkles className="size-5" />
           </span>
-          <h1 className="mt-5 text-2xl font-semibold tracking-tight">{mode === "signin" ? "Welcome back" : "Create your account"}</h1>
+          <h1 className="mt-4 text-2xl font-semibold tracking-tight">{mode === "signin" ? "Welcome back" : "Create your account"}</h1>
           <p className="mt-1.5 text-sm text-muted">Applyer finds jobs, tailors your resume and applies for you.</p>
         </div>
 
         {providers.length > 0 && (
           <>
-            <div className="space-y-2.5">
+            {/* One row of sign-in buttons keeps the whole page on one screen. */}
+            <div className={providers.length > 1 ? "grid gap-2" : ""} style={{ gridTemplateColumns: `repeat(${providers.length}, minmax(0, 1fr))` }}>
               {providers.map((p) => (
-                <a key={p.id} href={`/api/auth/oauth/${p.id}`} className="block">
-                  <Button variant="secondary" size="lg" className="w-full" type="button">
-                    <ProviderIcon id={p.id} /> Continue with {p.name}
+                <a key={p.id} href={`/api/auth/oauth/${p.id}`} className="block" aria-label={`Continue with ${p.name}`} title={`Continue with ${p.name}`}>
+                  <Button variant="secondary" className="w-full" type="button">
+                    <ProviderIcon id={p.id} /> {providers.length > 1 ? p.name : `Continue with ${p.name}`}
                   </Button>
                 </a>
               ))}
             </div>
-            <div className="my-6 flex items-center gap-3 text-xs text-faint">
+            <div className="my-4 flex items-center gap-3 text-xs text-faint">
               <span className="h-px flex-1 bg-line" /> or use email <span className="h-px flex-1 bg-line" />
             </div>
           </>
         )}
 
-        <div className="mb-4 flex justify-center">
+        <div className="mb-3 flex justify-center">
           <Segmented value={mode} onChange={(m) => (setMode(m), setError(null))} options={[{ value: "signin", label: "Sign in" }, { value: "signup", label: "Create account" }]} />
         </div>
-        <form onSubmit={submit} className="space-y-4 rounded-2xl border border-line bg-surface p-5">
+        <form onSubmit={submit} className="space-y-3.5 rounded-2xl border border-line bg-surface p-4">
           <Field label="Email">
             <Input type="email" autoComplete="email" value={email} onChange={(e) => setEmail(e.target.value)} required />
           </Field>
@@ -113,7 +114,7 @@ export default function Login() {
             <Input type="password" autoComplete={mode === "signup" ? "new-password" : "current-password"} value={password} onChange={(e) => setPassword(e.target.value)} required minLength={mode === "signup" ? 8 : undefined} />
           </Field>
           {error && <p className="rounded-xl bg-rose-500/10 px-3 py-2 text-[13px] text-rose-700 dark:text-rose-400">{error}</p>}
-          <Button type="submit" size="lg" className="w-full" loading={busy}>
+          <Button type="submit" className="w-full" loading={busy}>
             {mode === "signin" ? "Sign in" : "Create account"}
           </Button>
         </form>
