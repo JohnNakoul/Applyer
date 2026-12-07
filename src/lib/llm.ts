@@ -38,7 +38,7 @@ export const PROVIDERS: Record<LlmProvider, ProviderInfo> = {
   },
   openai: { label: "OpenAI", baseURL: "https://api.openai.com/v1", defaultModel: "gpt-5-mini", keyUrl: "https://platform.openai.com/api-keys", costPer100: "about $1.50" },
   deepseek: { label: "DeepSeek", baseURL: "https://api.deepseek.com/v1", defaultModel: "deepseek-chat", keyUrl: "https://platform.deepseek.com/api_keys", costPer100: "about $1" },
-  groq: { label: "Groq", baseURL: "https://api.groq.com/openai/v1", defaultModel: "llama-3.3-70b-versatile", keyUrl: "https://console.groq.com/keys", free: true, costPer100: "Free (daily limit)" },
+  groq: { label: "Groq", baseURL: "https://api.groq.com/openai/v1", defaultModel: "openai/gpt-oss-120b", keyUrl: "https://console.groq.com/keys", free: true, costPer100: "Free (daily limit)" },
   cerebras: { label: "Cerebras", baseURL: "https://api.cerebras.ai/v1", defaultModel: "gpt-oss-120b", keyUrl: "https://cloud.cerebras.ai/", free: true, costPer100: "Free (daily limit)" },
   openrouter: { label: "OpenRouter", baseURL: "https://openrouter.ai/api/v1", defaultModel: "deepseek/deepseek-chat-v3-0324:free", keyUrl: "https://openrouter.ai/keys", free: true, costPer100: "Free models (small daily limit)" },
   ollama: { label: "Ollama (local)", baseURL: "http://localhost:11434/v1", defaultModel: "llama3.1", free: true },
@@ -63,7 +63,8 @@ export function sharedPool(): Target[] {
   const geminiModels = [...new Set([env.GEMINI_MODEL || "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"])];
   return [
     ...geminiModels.flatMap((m) => t("gemini", env.GEMINI_API_KEY, m, true)),
-    ...t("groq", env.GROQ_API_KEY, env.GROQ_MODEL || "llama-3.3-70b-versatile"),
+    // Groq retired Llama 3.3 70B (Dec 2026); these are what a free key can use now.
+    ...[...new Set([env.GROQ_MODEL || "openai/gpt-oss-120b", "qwen/qwen3.8-27b"])].flatMap((m) => t("groq", env.GROQ_API_KEY, m)),
     ...t("cerebras", env.CEREBRAS_API_KEY, env.CEREBRAS_MODEL || "gpt-oss-120b"),
     ...t("openrouter", env.OPENROUTER_API_KEY, env.OPENROUTER_MODEL || "deepseek/deepseek-chat-v3-0324:free"),
   ];
