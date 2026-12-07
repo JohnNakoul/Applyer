@@ -39,6 +39,7 @@ export const DEFAULT_SETTINGS: Settings = {
     maxBulletsPerItem: 4,
     addMissingSkills: false,
     swapTechnologies: false,
+    swapItems: false,
     includeSummary: false,
     onePage: true,
     minAtsScore: 75,

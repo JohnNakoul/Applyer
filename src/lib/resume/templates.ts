@@ -80,6 +80,16 @@ const doc = (css: string, body: string) => `<!doctype html><html><head><meta cha
 
 // ---------------------------------------------------------------- templates
 
+type SectionKey = "summary" | "education" | "experience" | "projects" | "skills" | "extras";
+/** Lay sections out in your resume's own order (read when it was imported), else the template's usual order. */
+function ordered(r: TailoredResume, parts: Record<SectionKey, string>, fallback: SectionKey[]): string {
+  const seen = new Set<SectionKey>();
+  return [...(r.sectionOrder ?? []), ...fallback]
+    .filter((k): k is SectionKey => k in parts && !seen.has(k as SectionKey) && !!seen.add(k as SectionKey))
+    .map((k) => parts[k])
+    .join("\n");
+}
+
 function jake(r: TailoredResume, p: Profile, f: number) {
   const item = (i: ResumeItem, project: boolean) => `<div class="item">
     <div class="row"><span class="b">${esc(i.title)}${project && i.technologies.length ? ` <span class="tech">| ${esc(i.technologies.join(", "))}</span>` : ""}</span><span>${esc(dates(i))}</span></div>
@@ -95,12 +105,7 @@ function jake(r: TailoredResume, p: Profile, f: number) {
     .b{font-weight:bold}.i{font-style:italic;font-size:${f * 0.95}pt}.tech{font-weight:normal;font-style:italic}
     ul{margin:1pt 0 0;padding-left:14pt}li{margin:0 0 1pt}`,
     `<h1>${esc(fullName(p))}</h1><div class="contact">${contactParts(p).map(esc).join(" &nbsp;|&nbsp; ")}</div>
-    ${r.summary ? sec("Summary", `<div>${esc(r.summary)}</div>`) : ""}
-    ${sec("Education", r.education.map((e) => `<div class="item"><div class="row"><span class="b">${esc(e.school)}</span><span>${esc(e.location || "")}</span></div><div class="row i"><span>${degreeLine(e)}</span><span>${esc(dates(e))}</span></div></div>`).join(""))}
-    ${sec("Experience", r.experiences.map((i) => item(i, false)).join(""))}
-    ${sec("Projects", r.projects.map((i) => item(i, true)).join(""))}
-    ${sec(skillsHeading(r), r.skills.filter((g) => g.items.length).map((g) => `<div><span class="b">${esc(g.name)}:</span> ${esc(g.items.join(", "))}</div>`).join(""))}
-    ${r.extras.map((x) => sec(esc(x.heading), bullets(x.lines))).join("")}`,
+    ${ordered(r, { summary: r.summary ? sec("Summary", `<div>${esc(r.summary)}</div>`) : "", education: sec("Education", r.education.map((e) => `<div class="item"><div class="row"><span class="b">${esc(e.school)}</span><span>${esc(e.location || "")}</span></div><div class="row i"><span>${degreeLine(e)}</span><span>${esc(dates(e))}</span></div></div>`).join("")), experience: sec("Experience", r.experiences.map((i) => item(i, false)).join("")), projects: sec("Projects", r.projects.map((i) => item(i, true)).join("")), skills: sec(skillsHeading(r), r.skills.filter((g) => g.items.length).map((g) => `<div><span class="b">${esc(g.name)}:</span> ${esc(g.items.join(", "))}</div>`).join("")), extras: r.extras.map((x) => sec(esc(x.heading), bullets(x.lines))).join("") }, ["summary", "education", "experience", "projects", "skills", "extras"])}`,
   );
 }
 
@@ -119,12 +124,7 @@ function classic(r: TailoredResume, p: Profile, f: number) {
     .item{margin-bottom:4pt;break-inside:avoid}.row{display:flex;justify-content:space-between;gap:8pt}
     .d{font-style:italic}.role{font-style:italic}ul{margin:1pt 0 0;padding-left:14pt}li{margin:0 0 1pt}`,
     `<h1>${esc(fullName(p))}</h1><div class="contact">${contactParts(p).map(esc).join(" &nbsp;•&nbsp; ")}</div><hr>
-    ${r.summary ? sec("Profile", `<div>${esc(r.summary)}</div>`) : ""}
-    ${sec("Education", r.education.map((e) => `<div class="item"><div class="row"><span><b>${esc(e.school)}</b>${e.location ? `, ${esc(e.location)}` : ""}</span><span class="d">${esc(dates(e))}</span></div><div class="role">${degreeLine(e)}</div></div>`).join(""))}
-    ${sec("Experience", r.experiences.map((i) => item(i, false)).join(""))}
-    ${sec("Projects", r.projects.map((i) => item(i, true)).join(""))}
-    ${sec("Skills", r.skills.filter((g) => g.items.length).map((g) => `<div><b>${esc(g.name)}:</b> ${esc(g.items.join(", "))}</div>`).join(""))}
-    ${r.extras.map((x) => sec(esc(x.heading), bullets(x.lines))).join("")}`,
+    ${ordered(r, { summary: r.summary ? sec("Profile", `<div>${esc(r.summary)}</div>`) : "", education: sec("Education", r.education.map((e) => `<div class="item"><div class="row"><span><b>${esc(e.school)}</b>${e.location ? `, ${esc(e.location)}` : ""}</span><span class="d">${esc(dates(e))}</span></div><div class="role">${degreeLine(e)}</div></div>`).join("")), experience: sec("Experience", r.experiences.map((i) => item(i, false)).join("")), projects: sec("Projects", r.projects.map((i) => item(i, true)).join("")), skills: sec("Skills", r.skills.filter((g) => g.items.length).map((g) => `<div><b>${esc(g.name)}:</b> ${esc(g.items.join(", "))}</div>`).join("")), extras: r.extras.map((x) => sec(esc(x.heading), bullets(x.lines))).join("") }, ["summary", "education", "experience", "projects", "skills", "extras"])}`,
   );
 }
 
@@ -144,12 +144,7 @@ function modern(r: TailoredResume, p: Profile, f: number, accent: string) {
     .t{font-weight:700}.org{color:${accent};font-size:${f * 0.9}pt}.d{color:#777;font-size:${f * 0.85}pt;font-style:italic}
     ul{margin:2pt 0 0;padding-left:12pt}li{margin:0 0 1.5pt}.sk b{display:inline-block;min-width:${f * 9}pt}`,
     `<h1>${first} <b>${esc(p.lastName)}</b></h1><div class="contact">${contactParts(p).map(esc).join(" &nbsp;·&nbsp; ")}</div>
-    ${r.summary ? sec("Summary", `<div>${esc(r.summary)}</div>`) : ""}
-    ${sec("Experience", r.experiences.map((i) => item(i, false)).join(""))}
-    ${sec("Projects", r.projects.map((i) => item(i, true)).join(""))}
-    ${sec("Education", r.education.map((e) => `<div class="item"><div class="row"><span class="t">${esc(e.school)}</span><span class="d">${esc(dates(e))}</span></div><div class="org">${degreeLine(e)}</div></div>`).join(""))}
-    ${sec("Skills", r.skills.filter((g) => g.items.length).map((g) => `<div class="sk"><b>${esc(g.name)}</b> ${esc(g.items.join(", "))}</div>`).join(""))}
-    ${r.extras.map((x) => sec(esc(x.heading), bullets(x.lines))).join("")}`,
+    ${ordered(r, { summary: r.summary ? sec("Summary", `<div>${esc(r.summary)}</div>`) : "", experience: sec("Experience", r.experiences.map((i) => item(i, false)).join("")), projects: sec("Projects", r.projects.map((i) => item(i, true)).join("")), education: sec("Education", r.education.map((e) => `<div class="item"><div class="row"><span class="t">${esc(e.school)}</span><span class="d">${esc(dates(e))}</span></div><div class="org">${degreeLine(e)}</div></div>`).join("")), skills: sec("Skills", r.skills.filter((g) => g.items.length).map((g) => `<div class="sk"><b>${esc(g.name)}</b> ${esc(g.items.join(", "))}</div>`).join("")), extras: r.extras.map((x) => sec(esc(x.heading), bullets(x.lines))).join("") }, ["summary", "experience", "projects", "education", "skills", "extras"])}`,
   );
 }
 
@@ -166,12 +161,7 @@ function compact(r: TailoredResume, p: Profile, f: number) {
     .item{margin-bottom:2.5pt;break-inside:avoid}.row{display:flex;justify-content:space-between;gap:8pt}
     ul{margin:1pt 0 0;padding-left:12pt}li{margin:0}`,
     `<h1>${esc(fullName(p))}</h1><div class="contact">${contactParts(p).map(esc).join(" | ")}</div>
-    ${r.summary ? sec("Summary", `<div>${esc(r.summary)}</div>`) : ""}
-    ${sec("Education", r.education.map((e) => `<div class="item"><div class="row"><span><b>${esc(e.school)}</b> | ${degreeLine(e)}</span><span>${esc(dates(e))}</span></div></div>`).join(""))}
-    ${sec(skillsHeading(r), r.skills.filter((g) => g.items.length).map((g) => `<div><b>${esc(g.name)}:</b> ${esc(g.items.join(", "))}</div>`).join(""))}
-    ${sec("Experience", r.experiences.map((i) => item(i, false)).join(""))}
-    ${sec("Projects", r.projects.map((i) => item(i, true)).join(""))}
-    ${r.extras.map((x) => sec(esc(x.heading), bullets(x.lines))).join("")}`,
+    ${ordered(r, { summary: r.summary ? sec("Summary", `<div>${esc(r.summary)}</div>`) : "", education: sec("Education", r.education.map((e) => `<div class="item"><div class="row"><span><b>${esc(e.school)}</b> | ${degreeLine(e)}</span><span>${esc(dates(e))}</span></div></div>`).join("")), skills: sec(skillsHeading(r), r.skills.filter((g) => g.items.length).map((g) => `<div><b>${esc(g.name)}:</b> ${esc(g.items.join(", "))}</div>`).join("")), experience: sec("Experience", r.experiences.map((i) => item(i, false)).join("")), projects: sec("Projects", r.projects.map((i) => item(i, true)).join("")), extras: r.extras.map((x) => sec(esc(x.heading), bullets(x.lines))).join("") }, ["summary", "education", "skills", "experience", "projects", "extras"])}`,
   );
 }
 

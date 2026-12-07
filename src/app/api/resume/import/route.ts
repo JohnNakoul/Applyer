@@ -1,7 +1,9 @@
 import path from "node:path";
 import { bad, json } from "@/lib/api";
 import { withUser } from "@/lib/auth";
-import { log } from "@/lib/db";
+import { after } from "next/server";
+import { log, runAs, uid } from "@/lib/db";
+import { warmThumbnails } from "@/lib/resume/thumbs";
 import { friendlyAiError } from "@/lib/llm";
 import { extractItems, extractText, structureResume } from "@/lib/resume/import";
 import { getBank, getProfile, saveBank, saveProfile } from "@/lib/store";
@@ -45,6 +47,8 @@ export const POST = withUser(async (req) => {
       p.education = bank.education;
       await saveProfile(p);
     }
+    const user = uid();
+    after(() => runAs(user, () => warmThumbnails()));
     return json({ bank, contact });
   } catch (e) {
     const msg = e instanceof Error ? e.message : String(e);

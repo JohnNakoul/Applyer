@@ -19,8 +19,8 @@ const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x
 const num = (v: string, min = 0) => Math.max(min, Number(v) || 0);
 
 export const MODES: { value: TailorMode; title: string; body: string }[] = [
-  { value: "select", title: "Pick only", body: "Chooses your most relevant experiences and bullets, word for word." },
-  { value: "rewrite", title: "Pick and reword", body: "Also rewords bullets to match the job's language. Facts stay true." },
+  { value: "select", title: "Keep my wording", body: "Sends your resume as it is, word for word." },
+  { value: "rewrite", title: "Reword bullets", body: "Rewords your bullet points to match the job's language. Facts, layout and length stay the same." },
   { value: "aggressive", title: "Stretch", body: "Also swaps the technologies on your projects and adds the job's skills." },
 ];
 
@@ -162,12 +162,13 @@ export function TailoringSection({ s, up }: Props) {
             <Input type="number" min={0} max={100} value={s.tailoring.minAtsScore} onChange={(e) => up((x) => (x.tailoring.minAtsScore = num(e.target.value)))} />
           </Field>
         </div>
-        <p className="-mt-2 text-[13px] text-muted">Tailored resumes keep the shape of yours: the same number of experiences and projects, and no more bullet points per item than you have now.</p>
+        <p className="-mt-2 text-[13px] text-muted">Only the wording of bullet points changes: same sections, same order, same items and the same number of bullets, so it stays one page. Jobs that haven&apos;t started yet keep their bullets exactly as written.</p>
         <div className="grid gap-5 md:grid-cols-2">
           <Toggle checked={s.tailoring.swapTechnologies} onChange={(v) => up((x) => (x.tailoring.swapTechnologies = v))} label="Swap technologies to match the job" />
           <Toggle checked={s.tailoring.addMissingSkills} onChange={(v) => up((x) => (x.tailoring.addMissingSkills = v))} label="Add the job's skills to my skills list" />
           <Toggle checked={s.tailoring.includeSummary} onChange={(v) => up((x) => (x.tailoring.includeSummary = v))} label="Add a short summary at the top" />
           <Toggle checked={s.tailoring.onePage} onChange={(v) => up((x) => (x.tailoring.onePage = v))} label="Keep it to one page" />
+          <Toggle checked={!!s.tailoring.swapItems} onChange={(v) => up((x) => (x.tailoring.swapItems = v))} label="Swap in more relevant projects" description="Uses extra projects or experiences you added on the Resume page when they fit the job better." />
         </div>
       </div>
     </>

@@ -1,6 +1,8 @@
 import path from "node:path";
 import { chatJSON } from "../llm";
-import type { ResumeBank, ResumeItem } from "../types";
+import type { ResumeBank, ResumeItem, ResumeSection } from "../types";
+
+const SECTIONS: ResumeSection[] = ["summary", "experience", "education", "projects", "skills", "extras"];
 
 /** Extract plain text from PDF, DOCX, LaTeX, Markdown or plain text. */
 export async function extractText(buf: Buffer, filename: string): Promise<{ text: string; format: string }> {
@@ -59,6 +61,7 @@ export type ResumeContact = {
 
 export async function structureResume(text: string, filename: string, format: string): Promise<{ bank: ResumeBank; contact: ResumeContact }> {
   type Out = {
+    sectionOrder?: string[];
     contact?: ResumeContact;
     summary?: string;
     items: Omit<ResumeItem, "id">[];
@@ -75,7 +78,8 @@ export async function structureResume(text: string, filename: string, format: st
   "items": [ ${ITEM_SCHEMA} ],
   "skills": [ { "name": "Languages" | "Frameworks" | "Developer Tools" | ..., "items": string[] } ],
   "education": [ { "school": string, "degree": string, "field": string, "gpa": string, "startDate": string, "endDate": string, "location": string } ],   // one entry per degree; "degree" is the degree name only (e.g. "Bachelor of Engineering"), "field" the major (e.g. "Software Engineering")
-  "extras": [ { "heading": string, "lines": string[] } ]   // awards, certifications, leadership, etc.
+  "extras": [ { "heading": string, "lines": string[] } ],   // awards, certifications, leadership, etc.
+  "sectionOrder": string[]   // the order the sections appear on THIS resume, using only: "summary", "experience", "education", "projects", "skills", "extras"
 }
 
 RESUME (${format}):
@@ -90,6 +94,7 @@ ${text.slice(0, 30000)}
     education: out.education || [],
     extras: out.extras || [],
     source: { filename, format, importedAt: new Date().toISOString() },
+    sectionOrder: [...new Set((out.sectionOrder || []).filter((k): k is ResumeSection => SECTIONS.includes(k as ResumeSection)))],
   };
   return { bank, contact: out.contact || {} };
 }

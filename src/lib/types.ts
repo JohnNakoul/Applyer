@@ -88,7 +88,10 @@ export type ResumeBank = {
   education: Education[];
   extras: { heading: string; lines: string[] }[]; // awards, certifications, etc.
   source?: { filename: string; format: string; importedAt: string };
+  /** The order of sections on your own resume (e.g. experience before education); templates follow it. */
+  sectionOrder?: ResumeSection[];
 };
+export type ResumeSection = "summary" | "education" | "experience" | "projects" | "skills" | "extras";
 
 /** A concrete resume, ready to render. */
 export type TailoredResume = {
@@ -98,6 +101,7 @@ export type TailoredResume = {
   skills: SkillGroup[];
   education: Education[];
   extras: { heading: string; lines: string[] }[];
+  sectionOrder?: ResumeSection[];
 };
 
 // ---------- Settings ----------
@@ -144,6 +148,8 @@ export type Settings = {
     addMissingSkills: boolean;
     /** Allow changing technologies used in experiences/projects to match the JD. */
     swapTechnologies: boolean;
+    /** Swap in more relevant experiences/projects from your extras (off: exactly the items on your resume). */
+    swapItems?: boolean;
     includeSummary: boolean;
     onePage: boolean;
     minAtsScore: number;
