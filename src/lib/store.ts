@@ -113,10 +113,13 @@ function deepMerge<T>(base: T, over: unknown): T {
  *  - ADZUNA_APP_ID / ADZUNA_APP_KEY: shared Adzuna access
  * The browser always runs headless on the server.
  */
+/** The site has at least one shared AI key (Gemini, Groq, Cerebras or OpenRouter). */
+const sharedPoolConfigured = () => !!(process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.CEREBRAS_API_KEY || process.env.OPENROUTER_API_KEY);
+
 function applyServerOverrides(s: Settings): Settings {
-  // Your own key (Settings → AI, or setup) always wins. Without one, the site's shared key is used if there is one.
+  // Your own key (Settings → AI, or setup) always wins. Without one, the site's shared AI pool is used (see llm.sharedPool).
   const ownKey = !!s.llm.apiKey && !s.llm.managed;
-  if (!ownKey && process.env.GEMINI_API_KEY) s.llm = { provider: "gemini", apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || "gemini-flash-latest", managed: true };
+  if (!ownKey && sharedPoolConfigured()) s.llm = { provider: "gemini", apiKey: "", model: "", managed: true };
   if (process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY) s.search.adzuna = { appId: process.env.ADZUNA_APP_ID, appKey: process.env.ADZUNA_APP_KEY, managed: true };
   if (!process.env.APPLYER_SHOW_BROWSER) s.apply.headless = true;
   return s;
@@ -151,7 +154,7 @@ export const saveBank = (b: ResumeBank) => kvSet("bank", b);
 export function redactSettings(s: Settings): Settings {
   return {
     ...s,
-    llm: { ...s.llm, apiKey: s.llm.managed ? "" : s.llm.apiKey ? "••••" + s.llm.apiKey.slice(-4) : "", sharedAvailable: !!process.env.GEMINI_API_KEY },
+    llm: { ...s.llm, apiKey: s.llm.managed ? "" : s.llm.apiKey ? "••••" + s.llm.apiKey.slice(-4) : "", sharedAvailable: sharedPoolConfigured() },
     search: { ...s.search, adzuna: { ...s.search.adzuna, appKey: s.search.adzuna.appKey ? "••••••••" : "" } },
     notifications: { ...s.notifications, gmailAppPassword: s.notifications.gmailAppPassword ? "••••••••" : "" },
   };

@@ -18,7 +18,7 @@ type ResumeChoice = "upload" | "build" | "later";
 
 // The resume comes early so it can fill in the steps after it (contact, studies, experience).
 // Order: you (resume → details → studies → experience → work authorization), then what you want (roles → companies → sources),
-// then how Applyer works for you (tailoring → applying → notifications), and finally your own AI key.
+// then how Applyer works for you (tailoring → applying → notifications), and finally an optional own AI key.
 const ALL_STEPS = [
   "Welcome",
   "Your resume",
@@ -34,7 +34,7 @@ const ALL_STEPS = [
   "Resume tailoring",
   "How to apply",
   "Notifications",
-  "Connect AI",
+  "Your own AI",
   "All set",
 ] as const;
 /** Settings the setup page doesn't own: other components save these themselves, so never send stale copies. */
@@ -300,10 +300,9 @@ export default function Setup() {
 
           {stepName === "Your companies" && <CompanyStep companies={chosenCompanies} setCompanies={setCompanies} everything={tracks.includes("everything")} />}
 
-          {stepName === "Connect AI" && (
-            <StepIntro title="Last step: your free AI key">
+          {stepName === "Your own AI" && (
+            <StepIntro title="Optional: use your own AI" subtitle="Skip this if you like. Click Finish setup to use Applyer's free shared AI.">
               <AiKeyCard settings={settings} onChange={(n) => setSettings({ ...settings, llm: n.llm })} />
-              {settings.llm.managed && <p className="mt-4 text-[13px] text-muted">You can also finish without one for now (Applyer uses the shared key) and add yours later in Settings.</p>}
               {!aiOk && (
                 <p className="mt-4 rounded-2xl bg-amber-500/10 p-4 text-[13px] text-amber-800 dark:text-amber-300">
                   Without a key, Applyer can find jobs but can&apos;t tailor resumes or answer questions. You can add one later in Settings.

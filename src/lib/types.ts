@@ -102,7 +102,7 @@ export type TailoredResume = {
 
 // ---------- Settings ----------
 
-export type LlmProvider = "gemini" | "groq" | "openrouter" | "deepseek" | "ollama" | "anthropic" | "openai" | "custom";
+export type LlmProvider = "gemini" | "groq" | "cerebras" | "openrouter" | "deepseek" | "ollama" | "anthropic" | "openai" | "custom";
 
 export type TailorMode = "select" | "rewrite" | "aggressive";
 

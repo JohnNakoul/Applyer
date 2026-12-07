@@ -110,7 +110,8 @@ export default function SettingsPage() {
           <TailoringSection s={s} up={up} />
         </Card>
 
-        <Card title="AI (your Gemini key)">
+        <div id="ai" className="scroll-mt-6" />
+        <Card title="AI">
           <AiKeyCard settings={s} onChange={(n) => setData({ ...s, llm: n.llm })} />
         </Card>
 

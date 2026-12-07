@@ -1,6 +1,7 @@
 import { dynamic, json } from "@/lib/api";
 import { withUser } from "@/lib/auth";
 import { all, get, kvGet, sysGet, uid } from "@/lib/db";
+import { sharedAiExhaustedAt } from "@/lib/llm";
 import { emailConfigured } from "@/lib/notify";
 import { getBank, getProfile, getSettings } from "@/lib/store";
 
@@ -42,6 +43,7 @@ export const GET = withUser(async () => {
     pending: num("pending"),
   };
 
+  const exhaustedAt = await sharedAiExhaustedAt();
   const counts = Object.fromEntries((await all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM applications WHERE user_id = ? GROUP BY status", u)).map((r) => [r.status, r.n]));
   const days = new Set((await all<{ d: string }>("SELECT DISTINCT to_char(applied_at, 'YYYY-MM-DD') AS d FROM applications WHERE user_id = ? AND status = 'applied' AND applied_at >= now() - interval '120 days'", u)).map((r) => r.d));
 
@@ -60,7 +62,7 @@ export const GET = withUser(async () => {
     setup: {
       setupDone: s.setupDone,
       onboarded: s.career.onboarded,
-      llm: !!s.llm.apiKey || s.llm.provider === "ollama",
+      llm: !!s.llm.managed || !!s.llm.apiKey || s.llm.provider === "ollama",
       llmManaged: !!s.llm.managed,
       resume: bank.items.length > 0,
       profile: !!(p.firstName && p.lastName && p.email && p.phone),
@@ -68,6 +70,8 @@ export const GET = withUser(async () => {
       email: s.notifications.emailEnabled && emailConfigured(),
       emailAvailable: emailConfigured(),
     },
+    // The shared AI pool ran out recently and you rely on it: time to add your own key.
+    aiExhausted: !!s.llm.managed && !!exhaustedAt && Date.now() - new Date(exhaustedAt).getTime() < 24 * 3600_000,
     goal: Math.min(10, s.apply.maxPerDay),
     mode: { autoApply: s.apply.autoApply, dryRun: s.apply.dryRun, schedule: s.schedule.enabled, interval: s.schedule.intervalMinutes },
   });

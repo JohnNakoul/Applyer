@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, FlaskConical, Inbox, Loader2, Play, Radar, Send, Target, Wrench } from "lucide-react";
+import { ArrowRight, FlaskConical, Inbox, KeyRound, Loader2, Play, Radar, Send, Target, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
@@ -18,6 +18,7 @@ type Status = {
   logs: { level: string; message: string; created_at: string }[];
   setup: { llm: boolean; resume: boolean; profile: boolean };
   mode: { autoApply: boolean; dryRun: boolean; schedule: boolean; interval: number };
+  aiExhausted?: boolean;
 };
 
 function Stat({ icon: Icon, label, value, sub }: { icon: typeof Send; label: string; value: React.ReactNode; sub?: React.ReactNode }) {
@@ -92,8 +93,13 @@ export default function Home() {
         </div>
       </div>
 
-      {(missing.length > 0 || data.mode.dryRun || data.needsYou > 0 || data.worker.busy) && (
+      {(missing.length > 0 || data.mode.dryRun || data.needsYou > 0 || data.worker.busy || data.aiExhausted) && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+          {data.aiExhausted && (
+            <Notice href="/settings#ai" icon={KeyRound} tone="amber">
+              The shared AI is used up for now. Add your own key (Gemini is free)
+            </Notice>
+          )}
           {data.worker.busy && (
             <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-subtle px-3 py-1.5 text-[13px] font-medium text-muted">
               <Loader2 className="size-3.5 animate-spin" /> Working. Finding and checking jobs can take 10 to 20 minutes; you can close this page.
