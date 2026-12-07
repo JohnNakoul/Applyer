@@ -14,6 +14,7 @@ import { renderPdf, resumeHtml, writeLatex } from "./resume/render";
 import { mainResume, tailorResume } from "./resume/tailor";
 import { browserDescription, fetchDescription } from "./sources/boards";
 import { discoverJobs } from "./sources/index";
+import { addNewCatalogCompanies, weeklySummary } from "./weekly";
 import { detectAts } from "./sources/util";
 import { getBank, getProfile, getSettings, saveProfile } from "./store";
 import type { Application, AtsReport, Company, Job, Profile, Settings, TailoredResume } from "./types";
@@ -374,10 +375,12 @@ export async function runCycle(opts: { deadline?: number } = {}) {
   const s = await getSettings();
   try {
     await log("info", "Run started.");
+    await addNewCatalogCompanies().catch(() => {});
     await discoverJobs(s);
     await matchNewJobs(s);
     await createApplications(s);
     await processQueue(s, { deadline: opts.deadline });
+    await weeklySummary().catch(() => {});
     await log("info", "Run finished.");
   } catch (e) {
     await log("error", `Run error: ${e}`);

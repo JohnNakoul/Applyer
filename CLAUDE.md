@@ -19,7 +19,7 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
    - First-launch step-by-step setup at `/setup`. `settings.setupDone` gates the app; the Shell redirects to `/setup` until it's true.
    - Step order: Welcome → Your AI (required) → **Your resume** (the AI reads it, including hidden PDF link URLs, to pre-fill the next steps) → About you → Your field (major; 26 options) → Your degrees (several) → Work experience (saved as resume-bank `experience` items) → Work authorization → Voluntary questions (EEO: gender, race, veteran/military, disability, LGBTQ+; `EeoEditor`) → What you're looking for → Where to apply → Your companies → Where to look → Resume tailoring (+ cover letters) → Resume look (template) → How to apply → Notifications (only if the site has email) → All set.
    - **Every option on the Settings page appears in setup.** Both use the same components in `src/components/SettingsSections.tsx`; add new settings there so they show up in both places. Setup saves with `forSave()` (leaves out `resumeTemplate`, `coverLetterTailoring`, `llm`, which other components save themselves) so it never writes stale copies.
-   - Majors → track ("big tech", "special field", "everything") → a company list per major that the user can edit. Data lives in `src/lib/catalog.ts` (11 majors, about 241 companies).
+   - Majors → track ("big tech", "special field", "everything") → a company list per major that the user can edit. Data lives in `src/lib/catalog.ts` (26 majors, about 297 companies). New companies go in `EXTRA` *and* a track list; existing accounts get them once through `ADDED` in `src/lib/weekly.ts` (`addNewCatalogCompanies`, run at the start of each cycle). Prefer Greenhouse/Lever/Ashby boards (fully automatic) and confirm slugs against their public APIs first.
    - Job types (intern / new grad / …) and countries (US, Canada, Remote).
 2. **Profile**
    - Everything forms ask for.
@@ -42,7 +42,9 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
    - When it's off, each application waits in `awaiting_review` with approve / skip / modify, plus an email.
    - Practice mode (`apply.dryRun`, **on by default**) fills forms but never submits.
 8. **Rate-limited companies:** e.g. Google allows 3 applications per 30 days. The user is notified before applying, with the number remaining.
-9. **Tracking:** every application is stored with the exact resume (and cover letter) used.
+9. **Weekly summary** (`src/lib/weekly.ts`, `notifications.weeklySummary`, on by default): Monday's first run sends a notification/email with the past week.
+   **Shared AI cache** (`system_kv`, cleaned after 30 days): job-description keywords (`kw:` + hash, `extractKeywords`) and dropdown picks (`pick:` + hash, `aiPick`) are reused across users. Never cache anything personal there beyond what's in the key's hash.
+9b. **Tracking:** every application is stored with the exact resume (and cover letter) used.
 10. **"Needs you":** CAPTCHA, sign-in walls or failures become `manual_required`, and the user gets a notification with the link.
 11. **"Downbad" mode:** apply broadly through LinkedIn/Indeed/Adzuna sources.
 12. **Chrome extension** (`/extension` page, `extension/`): fills forms in the user's own browser.
@@ -192,4 +194,5 @@ Say so honestly if asked.
 - **Components:** never define them inside render (inputs lose focus). Use render functions.
 - **Template thumbnails:** the custom-template thumbnail id is `yours`, because `/custom` is the upload route.
 - **Dropdowns (fill.ts):** open the list *before* typing (typing "Decline to self-identify" hides "I don't wish to answer"), scope options to the input's `aria-controls` list (Greenhouse pages also carry ~250 hidden phone-country `role=option`s), then try shorter queries, then the AI (`aiPick`), then "Other". `bestOption` ignores accents/apostrophes, knows degree spellings, and never crosses a negation ("not a veteran" ≠ "protected veteran"). School names use the strict `sameName` (a different school sharing one word is worse than "Other"). Test with `worker/dev/check-dropdowns.ts` (real forms, never submits).
-- **Vercel data transfer (Hobby: 10 GB/month Fast Origin Transfer):** `withUser` adds an ETag to JSON GET responses and answers `304` with no body when the client's `If-None-Match` matches; `useApi` sends it. Keep polling slow (status 15–30 s, lists 30–60 s) and hidden-tab polling off.
+- **Vercel Function Storage (Hobby: 10 GB total, across all kept deployments):** Chromium (`@sparticuz/chromium/bin`, ~66 MB) + playwright-core (~14 MB) are added via `outputFileTracingIncludes` **only** to the routes that draw PDFs/previews (list in `next.config.ts`; use `*` for dynamic segments, not `[id]`). Adding them to `/api/**` once filled the 10 GB in a day. If you add a route that renders, add it to that list, and check `.next/server/app/<route>/route.js.nft.json` after `next build`. `vercel.json` `ignoreCommand` skips deploys when only `worker/`, docs or other non-site files changed.
+- **Data transfer:** `withUser` adds an ETag to JSON GET responses and answers `304` with no body when the client's `If-None-Match` matches; `useApi` sends it. Keep polling slow (status 15–30 s, lists 30–60 s) and hidden-tab polling off.

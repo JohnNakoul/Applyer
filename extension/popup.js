@@ -44,7 +44,10 @@ $("save").onclick = async () => {
     $("connectError").textContent = "Enter your Applyer website address and the token from its Extension page.";
     return;
   }
-  await chrome.storage.local.set({ site, token });
+  // Connecting turns on hourly runs (Workday, Amazon and the other browser-only sites go through here); untick to stop.
+  const { autoRun } = await chrome.storage.local.get(["autoRun"]);
+  await chrome.storage.local.set({ site, token, ...(autoRun === undefined ? { autoRun: true, autoHours: 1 } : {}) });
+  $("autoRun").checked = autoRun === undefined ? true : !!autoRun;
   const me = await send({ type: "me" });
   if (!me.ok) {
     await chrome.storage.local.remove(["token"]);
@@ -91,7 +94,7 @@ $("disconnect").onclick = async (e) => {
 };
 
 chrome.storage.local.get(["autoRun"]).then(({ autoRun }) => ($("autoRun").checked = !!autoRun));
-$("autoRun").onchange = (e) => chrome.storage.local.set({ autoRun: e.target.checked, autoHours: 3 });
+$("autoRun").onchange = (e) => chrome.storage.local.set({ autoRun: e.target.checked, autoHours: 1 });
 
 show();
 setInterval(refresh, 2000);

@@ -225,6 +225,7 @@ export function NotificationsSection({ s, up }: Props) {
           <Toggle checked={s.notifications.onManual} onChange={(v) => up((x) => (x.notifications.onManual = v))} label="Needs you" />
           <Toggle checked={s.notifications.onFailed} onChange={(v) => up((x) => (x.notifications.onFailed = v))} label="Problems" />
           <Toggle checked={s.notifications.onApplied} onChange={(v) => up((x) => (x.notifications.onApplied = v))} label="Every application" />
+          <Toggle checked={s.notifications.weeklySummary !== false} onChange={(v) => up((x) => (x.notifications.weeklySummary = v))} label="Weekly summary" description="Monday morning: applications sent, what waits on you, and low matches." />
         </div>
         <div>
           <Button variant="secondary" loading={testing} onClick={testEmail}>

@@ -214,7 +214,7 @@ const ALARM = "applyer-auto";
 async function syncAlarm() {
   const { autoRun, autoHours } = await chrome.storage.local.get(["autoRun", "autoHours"]);
   await chrome.alarms.clear(ALARM);
-  if (autoRun) chrome.alarms.create(ALARM, { delayInMinutes: 1, periodInMinutes: Math.max(1, Number(autoHours) || 3) * 60 });
+  if (autoRun) chrome.alarms.create(ALARM, { delayInMinutes: 1, periodInMinutes: Math.max(1, Number(autoHours) || 1) * 60 });
 }
 chrome.alarms.onAlarm.addListener((a) => {
   if (a.name !== ALARM) return;

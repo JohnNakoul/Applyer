@@ -1,4 +1,6 @@
+import { createHash } from "node:crypto";
 import fs from "node:fs";
+import { sysGet, sysSet } from "../db";
 import { chatJSON } from "../llm";
 import type { AtsReport, Profile } from "../types";
 
@@ -48,6 +50,11 @@ export function dictionaryKeywords(jd: string): string[] {
 
 export async function extractKeywords(jd: string, title: string): Promise<JdKeywords> {
   const dict = dictionaryKeywords(jd);
+  // Many users get the same posting: read its keywords once and share them (they say nothing about any one user).
+  const key = `kw:${createHash("sha1").update(`${title}
+${jd.slice(0, 12000)}`).digest("hex").slice(0, 32)}`;
+  const cached = await sysGet<{ at: string; v: JdKeywords } | null>(key, null).catch(() => null);
+  if (cached?.v?.hard?.length) return cached.v;
   try {
     const k = await chatJSON<JdKeywords>(
       "You are an ATS (applicant tracking system) keyword analyst.",
@@ -65,7 +72,9 @@ ${jd.slice(0, 12000)}
       { temperature: 0 },
     );
     const hard = Array.from(new Set([...(k.hard || []), ...dict.filter((d) => !(k.hard || []).some((h) => h.toLowerCase() === d))])).slice(0, 30);
-    return { hard, soft: (k.soft || []).slice(0, 6), title: k.title || [] };
+    const out = { hard, soft: (k.soft || []).slice(0, 6), title: k.title || [] };
+    await sysSet(key, { at: new Date().toISOString(), v: out }).catch(() => {});
+    return out;
   } catch {
     return { hard: dict, soft: [], title: [] };
   }

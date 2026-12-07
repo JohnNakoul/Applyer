@@ -1,3 +1,5 @@
+import { createHash } from "node:crypto";
+import { sysGet, sysSet } from "../db";
 import { chatJSON } from "../llm";
 import { WRITING_RULES } from "../writing";
 import type { Profile, TailoredResume, WorkCountry } from "../types";
@@ -107,6 +109,10 @@ export function sameName(desired: string, options: string[]): string | null {
 export async function aiPick(question: string, desired: string, options: string[]): Promise<string | null> {
   const list = options.map((o) => o.trim()).filter(Boolean).slice(0, 120);
   if (!list.length || !desired.trim()) return null;
+  // The same form question comes up for many users: remember each pick (question + answer + options → option).
+  const key = `pick:${createHash("sha1").update(JSON.stringify([norm(question), norm(desired), list])).digest("hex").slice(0, 32)}`;
+  const cached = await sysGet<{ at: string; v: string | null } | null>(key, null).catch(() => null);
+  if (cached && (cached.v === null || list.includes(cached.v))) return cached.v;
   try {
     const out = await chatJSON<{ choice: string | null }>(
       "You pick the dropdown option on a job application that best matches the candidate's intended answer.",
@@ -118,7 +124,9 @@ ${list.map((o, i) => `${i + 1}. ${o}`).join("\n")}
 Pick the option with the same meaning (synonyms, abbreviations, a broader category, or "Other" if that's the only fit). Never pick a different school, company or place that only shares a word with the answer. If the answer is to decline/not disclose, pick the decline option. Return {"choice": "<option copied exactly>"} or {"choice": null} if nothing is reasonable.`,
       { temperature: 0 },
     );
-    return out.choice ? (list.find((o) => o === out.choice) ?? bestOption(out.choice, list)) : null;
+    const choice = out.choice ? (list.find((o) => o === out.choice) ?? bestOption(out.choice, list)) : null;
+    await sysSet(key, { at: new Date().toISOString(), v: choice }).catch(() => {});
+    return choice;
   } catch {
     return null;
   }

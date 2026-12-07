@@ -192,6 +192,8 @@ export type Settings = {
     onManual: boolean;
     onConfirm: boolean;
     onFailed: boolean;
+    /** Monday-morning email: what got sent, what waits on you, low matches. */
+    weeklySummary?: boolean;
   };
 };
 

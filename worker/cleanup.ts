@@ -34,7 +34,9 @@ const RULES: [label: string, sql: string][] = [
     `UPDATE applications SET resume_pdf = NULL, resume_tex = NULL
      WHERE status IN ('declined', 'skipped', 'failed') AND updated_at < now() - interval '7 days' AND resume_pdf IS NOT NULL`,
   ],
-  ["activity logs","DELETE FROM logs WHERE created_at < now() - interval '7 days'"],
+  // Shared AI results (job keywords, dropdown picks): reused across users for a month.
+  ["shared AI cache", "DELETE FROM system_kv WHERE (key LIKE 'kw:%' OR key LIKE 'pick:%') AND (value::json->>'at')::timestamptz < now() - interval '30 days'"],
+  ["activity logs", "DELETE FROM logs WHERE created_at < now() - interval '7 days'"],
   ["read notifications", "DELETE FROM notifications WHERE read = 1 AND created_at < now() - interval '30 days'"],
   ["old notifications", "DELETE FROM notifications WHERE created_at < now() - interval '90 days'"],
   ["finished commands", "DELETE FROM commands WHERE status IN ('done', 'error') AND created_at < now() - interval '1 day'"],

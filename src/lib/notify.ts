@@ -2,7 +2,7 @@ import nodemailer from "nodemailer";
 import { get, log, run, uid } from "./db";
 import { getSettings } from "./store";
 
-export type NotifyKind = "confirm" | "review" | "manual" | "applied" | "failed" | "info";
+export type NotifyKind = "confirm" | "review" | "manual" | "applied" | "failed" | "info" | "summary";
 type Attachment = { filename: string; path: string };
 
 const APP_URL = process.env.APPLYER_URL || (process.env.VERCEL_PROJECT_PRODUCTION_URL ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}` : "http://localhost:3000");
@@ -16,7 +16,7 @@ export async function notify(kind: NotifyKind, title: string, body: string, opts
   await run("INSERT INTO notifications(user_id, kind, title, body, link, application_id) VALUES(?,?,?,?,?,?)", uid(), kind, title, body, opts.link ?? null, opts.applicationId ?? null);
 
   const n = (await getSettings()).notifications;
-  const want = { confirm: n.onConfirm, review: n.onConfirm, manual: n.onManual, applied: n.onApplied, failed: n.onFailed, info: false }[kind];
+  const want = { confirm: n.onConfirm, review: n.onConfirm, manual: n.onManual, applied: n.onApplied, failed: n.onFailed, info: false, summary: n.weeklySummary !== false }[kind];
   if (!n.emailEnabled || !want || !emailConfigured()) return;
   try {
     const to = n.to || (await get<{ email: string }>("SELECT email FROM users WHERE id = ?", uid()))?.email;

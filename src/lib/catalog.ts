@@ -15,6 +15,33 @@ const own = (name: string, careersUrl: string, aliases?: string[]): CompanySeed 
 
 /** Companies beyond the default seed (board tokens verified against the live public APIs). */
 const EXTRA: CompanySeed[] = [
+  // Added Dec 2026: boards confirmed on the live Greenhouse/Lever/Ashby APIs, so Applyer applies to them with no browser.
+  gh("Cockroach Labs", "cockroachlabs"),
+  gh("Nextdoor", "nextdoor"),
+  gh("Flexport", "flexport"),
+  gh("Motional", "motional"),
+  gh("Neuralink", "neuralink"),
+  ab("Hex", "hex"),
+  gh("Snorkel AI", "snorkelai"),
+  ab("Cognition", "cognition"),
+  ab("Watershed", "watershed"),
+  gh("Glean", "gleanwork"),
+  ab("Pinecone", "pinecone"),
+  ab("Abridge", "abridge"),
+  gh("Workleap", "workleap"),
+  ab("Lightspeed", "lightspeedhq"),
+  ab("Hopper", "hopper"),
+  ab("Benevity", "benevity"),
+  gh("Wiz", "wizinc"),
+  ab("Sentry", "sentry"),
+  gh("Tailscale", "tailscale"),
+  ab("PostHog", "posthog"),
+  gh("Island", "island"),
+  gh("Tanium", "tanium"),
+  ab("Snyk", "snyk"),
+  gh("Huntress", "huntress"),
+  gh("Chainguard", "chainguard"),
+  ab("Saronic", "saronic"),
   // Tech, AI, hardware
   ab("Runway", "runway"),
   ab("Harvey", "harvey"),
@@ -229,16 +256,16 @@ export type Major = {
 const SENIOR = ["senior", "sr.", "sr", "staff", "principal", "manager", "director", "lead", "head of", "vp", "ii", "iii", "iv", "phd"];
 
 const BIG_TECH = ["Google", "Meta", "Amazon", "Apple", "Microsoft", "Netflix", "NVIDIA", "Salesforce", "Adobe", "Uber", "Airbnb", "Stripe", "LinkedIn", "Shopify", "Snap", "Pinterest", "Spotify", "Databricks", "Snowflake", "Intuit", "Atlassian", "Oracle", "IBM", "Cisco", "PayPal", "Tesla"];
-const AI_LABS = ["OpenAI", "Anthropic", "Cohere", "Scale AI", "Perplexity", "Runway", "ElevenLabs", "CoreWeave", "Lambda", "Databricks", "NVIDIA", "Tenstorrent", "Waabi", "Figure AI", "Harvey", "Sierra", "Modal", "Replit"].filter(Boolean);
+const AI_LABS = ["OpenAI", "Anthropic", "Cohere", "Scale AI", "Perplexity", "Runway", "ElevenLabs", "CoreWeave", "Lambda", "Databricks", "NVIDIA", "Tenstorrent", "Waabi", "Figure AI", "Harvey", "Sierra", "Modal", "Replit", "Cognition", "Glean", "Snorkel AI", "Pinecone", "Abridge"].filter(Boolean);
 const FINTECH_TRADING = ["Stripe", "Robinhood", "Coinbase", "Ramp", "Brex", "Plaid", "Affirm", "Chime", "Wealthsimple", "Mercury", "Carta", "Nubank", "Betterment", "Wealthfront", "SoFi", "Block", "Capital One", "Jane Street", "Jump Trading", "IMC Trading", "Point72", "Akuna Capital", "Hudson River Trading", "DRW", "Citadel", "Two Sigma", "Optiver", "Susquehanna (SIG)"];
-const STARTUPS = ["Notion", "Linear", "Figma", "Vercel", "Supabase", "Replit", "Webflow", "ClickUp", "Vanta", "Sigma Computing", "Mixpanel", "Amplitude", "Intercom", "PagerDuty", "Discord", "Reddit", "Duolingo", "Instacart", "DoorDash", "Lyft", "Airtable", "Asana", "1Password", "KOHO", "Faire", "Verkada", "Samsara", "Cloudflare", "Datadog", "MongoDB", "Dropbox", "Twilio", "Okta", "GitLab", "Elastic"];
+const STARTUPS = ["Notion", "Linear", "Figma", "Vercel", "Supabase", "Replit", "Webflow", "ClickUp", "Vanta", "Sigma Computing", "Mixpanel", "Amplitude", "Intercom", "PagerDuty", "Discord", "Reddit", "Duolingo", "Instacart", "DoorDash", "Lyft", "Airtable", "Asana", "1Password", "KOHO", "Faire", "Verkada", "Samsara", "Cloudflare", "Datadog", "MongoDB", "Dropbox", "Twilio", "Okta", "GitLab", "Elastic", "Cockroach Labs", "Nextdoor", "Flexport", "Hex", "Watershed", "Sentry", "Tailscale", "PostHog", "Glean"];
 const GAMING = ["Roblox", "Epic Games", "Riot Games", "Twitch", "Electronic Arts", "Ubisoft", "Activision Blizzard", "Disney"];
-const CANADA_TECH = ["Shopify", "Wealthsimple", "KOHO", "Cohere", "1Password", "Waabi", "Tenstorrent", "RBC", "TD Bank", "BMO", "Scotiabank", "CIBC", "National Bank of Canada", "Amazon", "Google", "Microsoft", "Meta", "NVIDIA", "Databricks"];
+const CANADA_TECH = ["Shopify", "Lightspeed", "Hopper", "Workleap", "Benevity", "Wealthsimple", "KOHO", "Cohere", "1Password", "Waabi", "Tenstorrent", "RBC", "TD Bank", "BMO", "Scotiabank", "CIBC", "National Bank of Canada", "Amazon", "Google", "Microsoft", "Meta", "NVIDIA", "Databricks"];
 const SEMIS = ["NVIDIA", "AMD", "Intel", "Qualcomm", "Apple", "Tenstorrent", "Broadcom", "Marvell", "Texas Instruments", "Micron", "Applied Materials", "Arm", "Cisco", "Tesla"];
-const DEVICES = ["Apple", "Tesla", "Lucid Motors", "Rivian", "SpaceX", "Anduril", "Skydio", "Figure AI", "Agility Robotics", "Zipline", "Verkada", "Samsara", "Waymo", "Zoox", "Nuro"];
+const DEVICES = ["Apple", "Tesla", "Lucid Motors", "Rivian", "SpaceX", "Anduril", "Neuralink", "Saronic", "Skydio", "Figure AI", "Agility Robotics", "Zipline", "Verkada", "Samsara", "Waymo", "Zoox", "Nuro"];
 const AEROSPACE = ["SpaceX", "Rocket Lab", "Relativity Space", "Anduril", "Archer Aviation", "Joby Aviation", "Zipline", "Blue Origin", "Boeing", "Lockheed Martin", "Northrop Grumman", "RTX", "Bombardier", "CAE", "MDA Space"];
-const AUTO = ["Tesla", "Lucid Motors", "Rivian", "Waymo", "Zoox", "Nuro", "General Motors", "Ford"];
-const ROBOTICS = ["Figure AI", "Agility Robotics", "Skydio", "Anduril", "Zipline", "Nuro", "Boston Dynamics", "Waabi", "Tesla"];
+const AUTO = ["Tesla", "Lucid Motors", "Rivian", "Waymo", "Zoox", "Nuro", "Motional", "General Motors", "Ford"];
+const ROBOTICS = ["Figure AI", "Agility Robotics", "Skydio", "Anduril", "Saronic", "Neuralink", "Zipline", "Nuro", "Boston Dynamics", "Waabi", "Tesla"];
 const BANKS = ["Goldman Sachs", "Morgan Stanley", "JPMorgan Chase", "Bank of America", "Citi", "Capital One", "RBC", "TD Bank", "BMO", "Scotiabank", "CIBC", "National Bank of Canada"];
 const ASSET_MGMT = ["BlackRock", "Fidelity Investments", "Brookfield", "Point72", "Citadel", "Two Sigma", "Jane Street", "Akuna Capital", "DRW", "Manulife", "Sun Life"];
 const CONSULTING = ["McKinsey & Company", "Boston Consulting Group", "Bain & Company", "Oliver Wyman", "Accenture", "Deloitte", "PwC", "EY", "KPMG"];
@@ -386,7 +413,7 @@ export const MAJORS: Major[] = [
     roleKeywords: ["security engineer", "security analyst", "cybersecurity", "cyber security", "information security", "application security", "appsec", "soc analyst", "penetration", "threat", "incident response", "detection engineer", "security"],
     excludeKeywords: SENIOR,
     tracks: [
-      { id: "security", label: "Security companies", description: "Endpoint, network, cloud and identity security", companies: ["CrowdStrike", "Palo Alto Networks", "Fortinet", "Zscaler", "Cloudflare", "Okta", "1Password", "Vanta", "Datadog", "Elastic"] },
+      { id: "security", label: "Security companies", description: "Endpoint, network, cloud and identity security", companies: ["CrowdStrike", "Palo Alto Networks", "Fortinet", "Zscaler", "Cloudflare", "Okta", "1Password", "Vanta", "Datadog", "Elastic", "Wiz", "Snyk", "Tanium", "Huntress", "Chainguard", "Island", "Tailscale"] },
       { id: "big_tech", label: "Big Tech", description: "Security teams at the largest tech companies", companies: BIG_TECH },
       { id: "banks", label: "Banks & insurance", description: "Security and fraud teams at financial firms", companies: [...BANKS, "Desjardins", "Intact Financial"] },
       everything("Any company with a matching security role"),

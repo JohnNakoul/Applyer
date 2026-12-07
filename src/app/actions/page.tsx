@@ -138,7 +138,11 @@ export default function NeedsYou() {
         )}
 
         {manual.length > 0 && (
-          <Card title={`Finish these yourself (${manual.length})`} description="A CAPTCHA, sign-in, email code or unsupported site stopped Applyer. Your tailored resume is ready for each one." padded={false}>
+          <Card
+            title={`For the extension or you (${manual.length})`}
+            description="Sites that only work from a real browser (Workday, Amazon, sign-ins), plus anything that stopped on a CAPTCHA or email code. The Chrome extension works through these every hour while Chrome is open; your tailored resume is ready for each one."
+            padded={false}
+          >
             <ul className="divide-y divide-line px-5">
               {manual.map((r) => {
                 const browserOnly = /sign in|signed in|own browser|extension|security check/i.test(r.error || "");

@@ -67,6 +67,7 @@ export const DEFAULT_SETTINGS: Settings = {
     onManual: true,
     onConfirm: true,
     onFailed: true,
+    weeklySummary: true,
   },
 };
 
