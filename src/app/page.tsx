@@ -70,8 +70,8 @@ export default function Home() {
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
-    // Exactly one screen tall: the activity list takes what's left and scrolls on its own.
-    <div className="flex h-[calc(100dvh-12rem)] min-h-[30rem] flex-col gap-4 md:h-[calc(100dvh-5.5rem)] md:gap-5">
+    // Fills the screen the Shell gives it (no page scroll): the activity list takes what's left and scrolls on its own.
+    <div className="flex min-h-0 flex-1 flex-col gap-3 md:gap-4">
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div className="min-w-0">
           <p className="text-[13px] text-muted">{hello}</p>

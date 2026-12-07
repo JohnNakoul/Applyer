@@ -102,9 +102,10 @@ export function Shell({ children }: { children: React.ReactNode }) {
   };
 
   return (
-    <div className="flex min-h-dvh">
+    // Home is one screen with no page scroll; other pages scroll normally.
+    <div className={cx("flex", path === "/" ? "h-dvh overflow-hidden" : "min-h-dvh")}>
       {/* Desktop sidebar */}
-      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col border-r border-line bg-surface px-3 py-5 md:flex">
+      <aside className="sticky top-0 hidden h-dvh w-60 shrink-0 flex-col overflow-y-auto border-r border-line bg-surface px-3 py-5 md:flex">
         <div className="px-2 pb-6">
           <Logo />
         </div>
@@ -128,15 +129,15 @@ export function Shell({ children }: { children: React.ReactNode }) {
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-h-0 min-w-0 flex-1 flex-col">
         {/* Mobile top bar */}
         <header className="sticky top-0 z-30 flex items-center justify-between border-b border-line bg-bg/85 px-4 py-3 backdrop-blur md:hidden">
           <Logo />
           <span className={cx("size-2 rounded-full", data?.worker.online ? "bg-emerald-500" : "bg-faint")} aria-label={data?.worker.online ? "Ready" : "Offline"} />
         </header>
 
-        <main className="flex-1 px-4 pb-28 pt-6 md:px-10 md:pb-12 md:pt-10">
-          <div className="fade-up mx-auto w-full max-w-5xl" key={path}>
+        <main className={cx("flex-1 px-4 pt-6 md:px-10 md:pt-10", path === "/" ? "flex min-h-0 flex-col pb-24 md:pb-8" : "pb-28 md:pb-12")}>
+          <div className={cx("fade-up mx-auto w-full max-w-5xl", path === "/" && "flex min-h-0 flex-1 flex-col")} key={path}>
             {children}
           </div>
         </main>
