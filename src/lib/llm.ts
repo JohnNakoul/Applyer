@@ -20,7 +20,7 @@ export const PROVIDERS: Record<LlmProvider, ProviderInfo> = {
   gemini: {
     label: "Google Gemini",
     baseURL: "https://generativelanguage.googleapis.com/v1beta/openai/",
-    defaultModel: "gemini-flash-latest",
+    defaultModel: "gemini-2.5-flash",
     keyUrl: "https://aistudio.google.com/apikey",
     free: true,
     costPer100: "Free (daily limit)",
@@ -59,7 +59,8 @@ export function sharedPool(): Target[] {
   const env = process.env;
   const t = (provider: LlmProvider, key: string | undefined, model: string, vision = false): Target[] =>
     key ? [{ provider, baseURL: PROVIDERS[provider].baseURL, apiKey: key, model, vision }] : [];
-  const geminiModels = [...new Set([env.GEMINI_MODEL || "gemini-flash-latest", "gemini-2.5-flash", "gemini-flash-lite-latest"])];
+  // gemini-2.5-flash answers in about a second; the newest model (flash-latest) often takes a minute or more (Dec 2026).
+  const geminiModels = [...new Set([env.GEMINI_MODEL || "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"])];
   return [
     ...geminiModels.flatMap((m) => t("gemini", env.GEMINI_API_KEY, m, true)),
     ...t("groq", env.GROQ_API_KEY, env.GROQ_MODEL || "llama-3.3-70b-versatile"),
@@ -76,7 +77,7 @@ function ownTargets(s: Settings["llm"]): Target[] {
   if (!s.apiKey && s.provider !== "ollama") throw new Error("No AI API key set. Add one in Settings → AI.");
   const primary = s.model || p.defaultModel;
   // Gemini's newest model is often overloaded; the same key also works with these steadier ones.
-  const models = s.provider === "gemini" ? [...new Set([primary, "gemini-2.5-flash", "gemini-flash-lite-latest"])] : [primary];
+  const models = s.provider === "gemini" ? [...new Set([primary, "gemini-2.5-flash", "gemini-flash-lite-latest", "gemini-flash-latest"])] : [primary];
   return models.map((model) => ({ provider: s.provider, baseURL, apiKey: s.apiKey || "ollama", model, vision: ["gemini", "anthropic", "openai"].includes(s.provider) }));
 }
 
