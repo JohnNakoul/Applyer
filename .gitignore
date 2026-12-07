@@ -54,3 +54,4 @@ next-env.d.ts
 # Personal files dropped in the project folder
 /*.pdf
 /*.png
+/worker/dev/*.tmp.*
