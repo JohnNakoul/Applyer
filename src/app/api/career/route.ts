@@ -16,6 +16,7 @@ type Body = {
   tracks: string[];
   jobTypes: Settings["search"]["jobTypes"];
   roleKeywords: string[];
+  excludeKeywords?: string[];
   countries: Settings["search"]["countries"];
   companies?: string[];
 };
@@ -29,7 +30,7 @@ export const POST = withUser(async (req) => {
   const s = await getSettings();
   s.career = { onboarded: true, major: major.id, customMajor: b.customMajor, tracks: b.tracks };
   s.search.roleKeywords = b.roleKeywords.length ? b.roleKeywords : major.roleKeywords;
-  s.search.excludeKeywords = major.excludeKeywords;
+  s.search.excludeKeywords = b.excludeKeywords ?? major.excludeKeywords;
   s.search.jobTypes = b.jobTypes.length ? b.jobTypes : ["intern", "new_grad"];
   s.search.countries = b.countries.length ? b.countries : ["US", "Canada"];
   s.search.companyScope = everything ? "all" : "selected";

@@ -9,7 +9,13 @@ export async function extractText(buf: Buffer, filename: string): Promise<{ text
     const { extractText: pdfText, getDocumentProxy } = await import("unpdf");
     const doc = await getDocumentProxy(new Uint8Array(buf));
     const { text } = await pdfText(doc, { mergePages: true });
-    return { text: String(text), format: "pdf" };
+    // Links like "LinkedIn" or your name often hide the real address; list the addresses so the AI can use them.
+    const urls = new Set<string>();
+    for (let i = 1; i <= doc.numPages; i++) {
+      const annots = (await (await doc.getPage(i)).getAnnotations().catch(() => [])) as { url?: string }[];
+      for (const a of annots) if (a.url && /^https?:|^mailto:/i.test(a.url)) urls.add(a.url);
+    }
+    return { text: String(text) + (urls.size ? `\n\nLinks in the document: ${[...urls].join(" , ")}` : ""), format: "pdf" };
   }
   if (ext === ".docx") {
     const mammoth = await import("mammoth");
@@ -64,7 +70,7 @@ export async function structureResume(text: string, filename: string, format: st
     `You convert resumes (which may be LaTeX source, PDF text or Word text) into structured JSON. Copy content verbatim; never invent anything. Strip LaTeX commands but keep their text.`,
     `Convert this resume into JSON with this shape:
 {
-  "contact": { "firstName": string, "lastName": string, "email": string, "phone": string, "city": string, "region": string, "country": string, "linkedin": string, "github": string, "portfolio": string },   // "" when not on the resume; region = state/province; infer country from the city/region if obvious
+  "contact": { "firstName": string, "lastName": string, "email": string, "phone": string, "city": string, "region": string, "country": string, "linkedin": string, "github": string, "portfolio": string },   // full URLs, taken from "Links in the document" when the visible text is just a name or "LinkedIn"; "" when not on the resume; region = state/province; infer country from the city/region if obvious
   "summary": string | null,
   "items": [ ${ITEM_SCHEMA} ],
   "skills": [ { "name": "Languages" | "Frameworks" | "Developer Tools" | ..., "items": string[] } ],

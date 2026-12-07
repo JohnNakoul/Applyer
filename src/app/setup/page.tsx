@@ -1,23 +1,51 @@
 "use client";
 
-import { ArrowLeft, ArrowRight, Check, CheckCircle2, ExternalLink, FileUp, Hammer, Loader2, Plus, Search, Sparkles, X, Zap } from "lucide-react";
+import { ArrowLeft, ArrowRight, CheckCircle2, FileUp, Hammer, Loader2, Plus, Search, Sparkles, X, Zap } from "lucide-react";
 import { useRouter } from "next/navigation";
 import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confetti, send, toast, useApi } from "@/components/hooks";
-import { Button, Chip, cx, Field, Input, OptionCard, Progress, Select, TagInput, Toggle } from "@/components/ui";
+import { Button, cx, Field, Input, OptionCard, Progress, Select } from "@/components/ui";
+import { AiKeyCard } from "@/components/AiKey";
 import { EducationEditor, ExperienceEditor } from "@/components/ProfileEditors";
+import { ApplySection, NotificationsSection, SearchSection, SourcesSection, TailoringSection } from "@/components/SettingsSections";
+import { TemplatePicker } from "@/components/TemplatePicker";
 import { WorkAuthEditor, workCountries } from "@/components/WorkAuthEditor";
 import { CATALOG, companiesForTracks, MAJORS } from "@/lib/catalog";
 import type { ResumeContact } from "@/lib/resume/import";
 import type { Profile, ResumeBank, ResumeItem, Settings } from "@/lib/types";
 
-type JobType = Settings["search"]["jobTypes"][number];
-type Country = Settings["search"]["countries"][number];
 type ResumeChoice = "upload" | "build" | "later";
 
 // The resume comes early so it can fill in the steps after it (contact, studies, experience).
-const ALL_STEPS = ["Welcome", "Connect AI", "Your resume", "About you", "Your studies", "Work experience", "What you want", "Where to apply", "Your companies", "Work authorization", "How to apply", "All set"] as const;
+// Order: you (resume → details → studies → experience → work authorization), then what you want (roles → companies → sources),
+// then how Applyer works for you (tailoring → resume look → applying → notifications).
+const ALL_STEPS = [
+  "Welcome",
+  "Connect AI",
+  "Your resume",
+  "About you",
+  "Your studies",
+  "Work experience",
+  "Work authorization",
+  "What you're looking for",
+  "Where to apply",
+  "Your companies",
+  "Where to look",
+  "Resume tailoring",
+  "Resume look",
+  "How to apply",
+  "Notifications",
+  "All set",
+] as const;
+/** Settings the setup page doesn't own: other components save these themselves, so never send stale copies. */
+const forSave = (s: Settings) => {
+  const rest: Partial<Settings> = { ...s };
+  delete rest.resumeTemplate;
+  delete rest.coverLetterTailoring;
+  delete rest.llm;
+  return rest;
+};
 const AUTO = new Set(["greenhouse", "lever", "ashby", "workday"]);
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -32,13 +60,9 @@ export default function Setup() {
   const [settings, setSettings] = useState<Settings | null>(null);
   const [majorId, setMajorId] = useState("cs");
   const [customMajor, setCustomMajor] = useState("");
-  const [jobTypes, setJobTypes] = useState<JobType[]>(["intern", "new_grad"]);
-  const [keywords, setKeywords] = useState<string[]>(MAJORS[0].roleKeywords);
-  const [countries, setCountries] = useState<Country[]>(["US", "Canada"]);
   const [tracks, setTracks] = useState<string[]>(["big_tech"]);
   const [companies, setCompanies] = useState<string[] | null>(null);
-  const [apiKey, setApiKey] = useState("");
-  const [aiOk, setAiOk] = useState(false);
+  const { data: status } = useApi<{ setup: { emailAvailable: boolean } }>("/api/status");
   const [resumeChoice, setResumeChoice] = useState<ResumeChoice>("upload");
   const [resumeDone, setResumeDone] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -55,19 +79,15 @@ export default function Setup() {
         setMajorId(settingsData.career.major);
         setCustomMajor(settingsData.career.customMajor || "");
         setTracks(settingsData.career.tracks);
-        setJobTypes(settingsData.search.jobTypes);
-        setKeywords(settingsData.search.roleKeywords);
-        setCountries(settingsData.search.countries);
       }
-      setAiOk(!!settingsData.llm.apiKey || !!settingsData.llm.managed);
       setLoaded(true);
     }, 0);
     return () => clearTimeout(t);
   }, [profileData, settingsData, bankData, loaded]);
 
   const major = MAJORS.find((m) => m.id === majorId)!;
-  // The AI step only appears when the site doesn't provide a shared key.
-  const STEPS = ALL_STEPS.filter((n) => !(n === "Connect AI" && settings?.llm.managed));
+  // Email notifications only exist when the site has an email account set up.
+  const STEPS = ALL_STEPS.filter((n) => !(n === "Notifications" && status && !status.setup.emailAvailable));
   const trackCompanies = useMemo(() => companiesForTracks(major, tracks.includes("everything") ? major.tracks.map((t) => t.id) : tracks), [major, tracks]);
   const chosenCompanies = companies ?? trackCompanies;
 
@@ -112,18 +132,23 @@ export default function Setup() {
     });
   };
 
+  const aiOk = !!settings.llm.managed || !!settings.llm.apiKey;
+  const saveSettings = async (patch: Partial<Settings> = {}) => setSettings(await send<Settings>("/api/settings", "PUT", { ...forSave(settings), ...patch }));
+
   const canContinue = (() => {
     switch (STEPS[step]) {
       case "About you":
         return !!(profile.firstName.trim() && profile.lastName.trim() && /@/.test(profile.email) && profile.phone.trim());
       case "Your studies":
         return (majorId !== "other" || customMajor.trim().length > 1) && profile.education.some((e) => e.school.trim());
-      case "What you want":
-        return jobTypes.length > 0 && countries.length > 0 && keywords.length > 0;
+      case "What you're looking for":
+        return settings.search.jobTypes.length > 0 && settings.search.countries.length > 0 && settings.search.roleKeywords.length > 0;
       case "Where to apply":
         return tracks.length > 0;
       case "Connect AI":
         return aiOk;
+      case "Notifications":
+        return !settings.notifications.emailEnabled || !settings.notifications.to || /@/.test(settings.notifications.to);
       case "Your resume":
         return resumeChoice !== "upload" || !!resumeDone;
       default:
@@ -142,11 +167,17 @@ export default function Setup() {
         await send("/api/resume", "PUT", clean);
         setBank(clean);
       }
-      if (name === "Your companies")
-        await send("/api/career", "POST", { major: majorId, customMajor, tracks, jobTypes, roleKeywords: keywords, countries, companies: chosenCompanies });
-      if (name === "How to apply") {
-        const fresh = await send<Settings>("/api/settings", "PUT", { ...settings, setupDone: true, career: { ...settings.career, onboarded: true, major: majorId, customMajor, tracks } });
-        setSettings(fresh);
+      if (name === "What you're looking for") await saveSettings();
+      if (name === "Your companies") {
+        const sr = settings.search;
+        await send("/api/career", "POST", { major: majorId, customMajor, tracks, jobTypes: sr.jobTypes, roleKeywords: sr.roleKeywords, excludeKeywords: sr.excludeKeywords, countries: sr.countries, companies: chosenCompanies });
+        // The server picks sensible job sources for your field; load them for the next step.
+        setSettings((await (await fetch("/api/settings", { cache: "no-store" })).json()) as Settings);
+      }
+      if (name === "Where to look" || name === "Resume tailoring" || name === "How to apply") await saveSettings();
+      // The last step before "All set" finishes setup.
+      if (STEPS[step + 1] === "All set") {
+        await saveSettings({ setupDone: true, career: { ...settings.career, onboarded: true, major: majorId, customMajor, tracks } });
         confetti();
       }
       setStep((s) => s + 1);
@@ -214,7 +245,7 @@ export default function Setup() {
                     title={m.label}
                     onClick={() => {
                       setMajorId(m.id);
-                      setKeywords(m.roleKeywords);
+                      upS((x) => ((x.search.roleKeywords = m.roleKeywords), (x.search.excludeKeywords = m.excludeKeywords)));
                       setTracks([m.tracks[0].id]);
                       setCompanies(null);
                     }}
@@ -239,22 +270,9 @@ export default function Setup() {
             </StepIntro>
           )}
 
-          {stepName === "What you want" && (
-            <StepIntro title="What are you looking for?" subtitle="Applyer only applies to job titles that contain one of your role keywords.">
-              <SubLabel>Level</SubLabel>
-              <div className="flex flex-wrap gap-2">
-                <Chip on={jobTypes.includes("intern")} onClick={() => setJobTypes(toggle(jobTypes, "intern"))}>Internships & co-op</Chip>
-                <Chip on={jobTypes.includes("new_grad")} onClick={() => setJobTypes(toggle(jobTypes, "new_grad"))}>New grad & entry level</Chip>
-                <Chip on={jobTypes.includes("any")} onClick={() => setJobTypes(toggle(jobTypes, "any"))}>Any level</Chip>
-              </div>
-              <SubLabel className="mt-7">Roles</SubLabel>
-              <TagInput value={keywords} onChange={setKeywords} placeholder="Add a role and press Enter" />
-              <SubLabel className="mt-7">Where</SubLabel>
-              <div className="flex flex-wrap gap-2">
-                <Chip on={countries.includes("US")} onClick={() => setCountries(toggle(countries, "US"))}>United States</Chip>
-                <Chip on={countries.includes("Canada")} onClick={() => setCountries(toggle(countries, "Canada"))}>Canada</Chip>
-                <Chip on={countries.includes("Remote")} onClick={() => setCountries(toggle(countries, "Remote"))}>Remote</Chip>
-              </div>
+          {stepName === "What you're looking for" && (
+            <StepIntro title="What are you looking for?" subtitle="Applyer only applies to job titles that contain one of your roles. The suggestions come from your field; edit them freely.">
+              <SearchSection s={settings} up={upS} />
             </StepIntro>
           )}
 
@@ -280,7 +298,49 @@ export default function Setup() {
 
           {stepName === "Your companies" && <CompanyStep companies={chosenCompanies} setCompanies={setCompanies} everything={tracks.includes("everything")} />}
 
-          {stepName === "Connect AI" && <AiStep settings={settings} apiKey={apiKey} setApiKey={setApiKey} ok={aiOk} setOk={setAiOk} onSaved={setSettings} />}
+          {stepName === "Connect AI" && (
+            <StepIntro title="Connect your free AI key">
+              <AiKeyCard settings={settings} onChange={(n) => setSettings({ ...settings, llm: n.llm })} />
+              {settings.llm.managed && <p className="mt-4 text-[13px] text-muted">You can also continue without one for now and add it later in Settings.</p>}
+            </StepIntro>
+          )}
+
+          {stepName === "Where to look" && (
+            <StepIntro title="Where should Applyer look?" subtitle="We turned on the sources that fit your field. Adjust if you like.">
+              <SourcesSection s={settings} up={upS} />
+            </StepIntro>
+          )}
+
+          {stepName === "Resume tailoring" && (
+            <StepIntro title="How should your resume be tailored?" subtitle="For every job, Applyer reorders and rewords your resume to match it. Names, titles and dates never change.">
+              <TailoringSection s={settings} up={upS} />
+              <div className="mt-8 border-t border-line pt-6">
+                <SubLabel>Cover letters</SubLabel>
+                <Select
+                  value={settings.apply.coverLetter}
+                  onChange={(e) => upS((s) => (s.apply.coverLetter = e.target.value as Settings["apply"]["coverLetter"]))}
+                  options={[
+                    { value: "when_required", label: "Only when the form requires one" },
+                    { value: "always", label: "Always, when the form has a spot" },
+                    { value: "never", label: "Never" },
+                  ]}
+                />
+                <p className="mt-2 text-[13px] text-muted">Cover letters are tailored to each job too. Upload your own letter to adapt on the Resume page.</p>
+              </div>
+            </StepIntro>
+          )}
+
+          {stepName === "Resume look" && (
+            <StepIntro title="Pick how your resume looks" subtitle="Every resume Applyer sends uses this template. You can change it any time on the Resume page.">
+              <TemplatePicker />
+            </StepIntro>
+          )}
+
+          {stepName === "Notifications" && (
+            <StepIntro title="Email notifications" subtitle="Get an email when Applyer needs you (approvals, CAPTCHAs, sign-ins), with the tailored resume attached.">
+              <NotificationsSection s={settings} up={upS} />
+            </StepIntro>
+          )}
 
           {stepName === "Your resume" && (
             <ResumeStep
@@ -294,7 +354,7 @@ export default function Setup() {
 
           {stepName === "Work authorization" && (
             <StepIntro title="Work authorization" subtitle="Almost every form asks this. Set it for each country you picked; Applyer answers based on where each job is.">
-              <WorkAuthEditor value={profile.workAuth} onChange={(w) => up((p) => (p.workAuth = w))} countries={workCountries(countries)} />
+              <WorkAuthEditor value={profile.workAuth} onChange={(w) => up((p) => (p.workAuth = w))} countries={workCountries(settings.search.countries)} />
               <p className="mt-4 text-[13px] leading-relaxed text-muted">
                 Optional demographic questions (gender, ethnicity, veteran, disability) default to &ldquo;decline to answer&rdquo;. You can change them on your Profile page.
               </p>
@@ -302,42 +362,8 @@ export default function Setup() {
           )}
 
           {stepName === "How to apply" && (
-            <StepIntro title="How should Applyer apply?" subtitle="You can change all of this later in Settings.">
-              <div className="grid gap-2.5">
-                <OptionCard
-                  on={!settings.apply.autoApply}
-                  onClick={() => upS((s) => (s.apply.autoApply = false))}
-                  title="Ask me first"
-                  description="Applyer tailors everything, then sends you the resume to approve, skip or edit before it applies."
-                />
-                <OptionCard
-                  on={settings.apply.autoApply}
-                  onClick={() => upS((s) => (s.apply.autoApply = true))}
-                  title="Apply automatically"
-                  description="Applyer applies on its own. You still confirm companies with limits (like Google's 3 per month)."
-                />
-              </div>
-              <div className="mt-6 space-y-5 rounded-2xl border border-line bg-surface p-5">
-                <Toggle
-                  checked={settings.apply.dryRun}
-                  onChange={(v) => upS((s) => (s.apply.dryRun = v))}
-                  label="Start in practice mode"
-                  description="Fills real forms and saves screenshots, but doesn't press submit. Recommended for your first few runs."
-                />
-                <div>
-                  <div className="mb-1.5 text-sm font-medium">Cover letters</div>
-                  <Select
-                    value={settings.apply.coverLetter}
-                    onChange={(e) => upS((s) => (s.apply.coverLetter = e.target.value as Settings["apply"]["coverLetter"]))}
-                    options={[
-                      { value: "when_required", label: "Only when the form requires one" },
-                      { value: "always", label: "Always, when the form has a spot" },
-                      { value: "never", label: "Never" },
-                    ]}
-                  />
-                </div>
-                <Toggle checked={settings.schedule.enabled} onChange={(v) => upS((s) => (s.schedule.enabled = v))} label="Keep going on its own" description="Applyer looks for new jobs and applies every few hours, even when you're offline." />
-              </div>
+            <StepIntro title="How should Applyer apply?" subtitle="Practice mode is on to start: forms get filled but not submitted until you turn it off.">
+              <ApplySection s={settings} up={upS} />
             </StepIntro>
           )}
 
@@ -387,7 +413,7 @@ export default function Setup() {
                 </Button>
               )}
               <Button size="lg" onClick={next} loading={busy} disabled={!canContinue}>
-                {step === 0 ? "Let's start" : stepName === "How to apply" ? "Finish setup" : "Continue"} {!busy && <ArrowRight className="size-4" />}
+                {step === 0 ? "Let's start" : STEPS[step + 1] === "All set" ? "Finish setup" : "Continue"} {!busy && <ArrowRight className="size-4" />}
               </Button>
             </div>
           </div>
@@ -489,77 +515,6 @@ function CompanyStep({ companies, setCompanies, everything }: { companies: strin
       <p className="mt-5 flex items-start gap-2 text-[13px] leading-relaxed text-muted">
         <Zap className="mt-0.5 size-3.5 shrink-0 text-amber-500" />
         {autoCount} of these can be applied to fully automatically. For the rest, Applyer finds the jobs and tailors your resume, and big-tech sites work once you sign in on the Accounts page.
-      </p>
-    </StepIntro>
-  );
-}
-
-function AiStep({ settings, apiKey, setApiKey, ok, setOk, onSaved }: { settings: Settings; apiKey: string; setApiKey: (v: string) => void; ok: boolean; setOk: (v: boolean) => void; onSaved: (s: Settings) => void }) {
-  const [testing, setTesting] = useState(false);
-  const [error, setError] = useState<string | null>(null);
-  const test = async () => {
-    setTesting(true);
-    setError(null);
-    try {
-      const llm = { ...settings.llm, provider: "gemini" as const, model: settings.llm.provider === "gemini" ? settings.llm.model : "gemini-flash-latest", apiKey: apiKey.trim() };
-      await send("/api/llm", "POST", { action: "test", llm });
-      onSaved(await send<Settings>("/api/settings", "PUT", { ...settings, llm }));
-      setOk(true);
-      toast("Connected");
-    } catch (e) {
-      setError(String(e instanceof Error ? e.message : e).slice(0, 240));
-    } finally {
-      setTesting(false);
-    }
-  };
-  const steps: React.ReactNode[] = [
-    <>
-      Open{" "}
-      <a href="https://aistudio.google.com/apikey" target="_blank" rel="noreferrer" className="inline-flex items-center gap-1 font-medium text-accent hover:underline">
-        Google AI Studio <ExternalLink className="size-3.5" />
-      </a>{" "}
-      and sign in with any Google account.
-    </>,
-    <>Click <b>Create API key</b>. If it asks for a project, pick the default one or create a new one.</>,
-    <>Copy the key. It starts with <code className="rounded bg-subtle px-1.5 py-0.5 text-[13px]">AIza</code>.</>,
-    <>Paste it below and click <b>Connect</b>.</>,
-  ];
-  return (
-    <StepIntro title="Connect the AI" subtitle="Applyer uses Google's Gemini to read your resume, tailor it, and answer application questions. The free tier is plenty, and no credit card is needed.">
-      <ol className="space-y-3">
-        {steps.map((s, i) => (
-          <li key={i} className="flex gap-3 text-[15px] leading-relaxed">
-            <span className="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-full bg-subtle text-xs font-semibold text-muted">{i + 1}</span>
-            <span>{s}</span>
-          </li>
-        ))}
-      </ol>
-      <div className="mt-7 rounded-2xl border border-line bg-surface p-5">
-        {ok && !apiKey ? (
-          <div className="flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-            <Check className="size-4" /> AI is connected. You can continue.
-          </div>
-        ) : (
-          <>
-            <Field label="Gemini API key">
-              <div className="flex flex-col gap-2 sm:flex-row">
-                <Input type="password" value={apiKey} onChange={(e) => (setApiKey(e.target.value), setOk(false))} placeholder="AIza…" autoComplete="off" spellCheck={false} />
-                <Button variant="accent" onClick={test} loading={testing} disabled={apiKey.trim().length < 20}>
-                  Connect
-                </Button>
-              </div>
-            </Field>
-            {ok && (
-              <div className="mt-3 flex items-center gap-2 text-sm font-medium text-emerald-700 dark:text-emerald-400">
-                <Check className="size-4" /> Connected
-              </div>
-            )}
-            {error && <div className="mt-3 rounded-xl bg-rose-500/10 px-3 py-2 text-[13px] text-rose-700 dark:text-rose-400">That key didn&apos;t work: {error}</div>}
-          </>
-        )}
-      </div>
-      <p className="mt-4 text-[13px] leading-relaxed text-muted">
-        Your key is stored only on this computer. On the free tier Google may use what you send (including your resume) to improve its models. Other providers are available in Settings.
       </p>
     </StepIntro>
   );
