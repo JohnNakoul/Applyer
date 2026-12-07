@@ -17,6 +17,7 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
 
 1. **Onboarding**
    - First-launch step-by-step setup at `/setup`. `settings.setupDone` gates the app; the Shell redirects to `/setup` until it's true.
+   - Step order: Welcome → Connect AI (only if there's no shared key) → **Your resume** (the AI reads it to pre-fill the next steps) → About you → Your studies (several degrees) → Work experience (saved as resume-bank `experience` items) → What you want → Where to apply → Your companies → Work authorization → How to apply → All set.
    - Majors → track ("big tech", "special field", "everything") → a company list per major that the user can edit. Data lives in `src/lib/catalog.ts` (11 majors, about 241 companies).
    - Job types (intern / new grad / …) and countries (US, Canada, Remote).
 2. **Profile**
@@ -51,6 +52,8 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
 - Free hosting only. Every account uses the owner's single `GEMINI_API_KEY`.
 - The owner said to ignore job sites' terms of service. **But don't build CAPTCHA solving or bot-detection evasion.** Those cases go to "Needs you" or the extension instead.
 - The owner removed the no-ai-slop skill and asked for a clean, smooth, mobile-ready UI.
+- School / degree / field inputs are `Combobox` (pick from `src/lib/education.ts` or type anything). Shared editors live in `src/components/ProfileEditors.tsx`.
+- Settings → Account has "Start over" (wipes the user's data, keeps login) and "Delete account" (`/api/account`).
 - **Home page:** must fit one screen with no page scroll and no scrollbar. The Shell locks `/` to `h-dvh`, and the activity list clips with a fade instead of scrolling. Keep it that way.
 - Jake's template is *recommended*, not forced.
 - **Git commits:** commit and push as you go. Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
@@ -157,6 +160,10 @@ To check what the live site uses, open `https://applyer-omega.vercel.app/api/aut
 Say so honestly if asked.
 
 ## 7. Gotchas and their fixes (don't reintroduce)
+
+- **PDF rendering on Vercel** needs `./node_modules/playwright-core/**` in `outputFileTracingIncludes` (it reads `browsers.json` at runtime). Without it, the builder and template thumbnails fail with "Cannot find module …/playwright-core/browsers.json".
+- **AI routes** use `maxDuration = 300` (Vercel fluid compute). `chat()` sends Gemini `reasoning_effort: "low"` (falls back without it on a 400) and stops retrying before ~240 s so the user gets a readable error (`friendlyAiError`) instead of a 504.
+- **Python heredocs** turn `\b` in normal strings into a backspace character. Use raw strings or the Edit tool for regex code.
 
 - **Scripts run in the page by Playwright** (`page.evaluate`) are kept as **strings** (SCAN_JS etc.). tsx injects `__name` into functions, which breaks them.
 - **PGlite** breaks with concurrent connections ("bind message supplies N parameters"). For the embedded DB, keep `--max-connections=1`, pool `max 1` and `idle_timeout 1`.

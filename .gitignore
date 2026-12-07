@@ -50,3 +50,7 @@ next-env.d.ts
 /public/applyer-extension.zip
 /extension/lib/scan.js
 /extension/icons
+
+# Personal files dropped in the project folder
+/*.pdf
+/*.png
