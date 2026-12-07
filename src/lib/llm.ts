@@ -94,6 +94,36 @@ export const sharedAiExhaustedAt = () => sysGet<string | null>(EXHAUSTED_KEY, nu
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
+/**
+ * Emails the site owner (ADMIN_EMAIL) when the shared AI needs attention: a provider's key was rejected, or the
+ * whole pool is out of quota. At most one email per problem every 6 hours. Needs the site's Gmail (GMAIL_USER).
+ */
+async function alertOwner(problem: string, detail: string) {
+  const to = process.env.ADMIN_EMAIL;
+  if (!to) return;
+  try {
+    const key = `ownerAlert:${problem}`;
+    const last = await sysGet<string | null>(key, null);
+    if (last && Date.now() - new Date(last).getTime() < 6 * 3600_000) return;
+    const { emailConfigured, sendEmail } = await import("./notify");
+    if (!emailConfigured()) return;
+    await sysSet(key, new Date().toISOString());
+    await sendEmail(
+      to,
+      `[Applyer] Shared AI: ${problem}`,
+      `${detail}
+
+To put in a new key:
+1. Vercel → your project → Settings → Environment Variables → edit the key → Save, then Deployments → ⋯ → Redeploy.
+2. GitHub → your repo → Settings → Secrets and variables → Actions → Secrets → update the same secret.
+
+Users who added their own key aren't affected. Everyone else is asked to add one (Gemini is free) until the shared AI works again.`,
+    );
+  } catch {
+    /* alerts must never break the AI call */
+  }
+}
+
 export type ContentPart = { type: "text"; text: string } | { type: "image_url"; image_url: { url: string } };
 export type ChatMessage = { role: "system" | "user" | "assistant"; content: string | ContentPart[] };
 
@@ -155,6 +185,7 @@ export async function chat(messages: ChatMessage[], opts: { json?: boolean; temp
       if (Date.now() - started > budget - 10_000) break;
       if (status === 401 || status === 403 || status === 404 || status === 400) {
         if (targets.length === 1) throw e; // your own single model: tell you what's wrong
+        if (shared && (status === 401 || status === 403)) await alertOwner(`${PROVIDERS[t.provider].label} key rejected`, `The shared ${PROVIDERS[t.provider].label} key was rejected (${status}): ${msg.slice(0, 200)}`);
         dead.add(idx); // shared pool: skip this one, use the others
         i++;
         continue;
@@ -171,8 +202,10 @@ export async function chat(messages: ChatMessage[], opts: { json?: boolean; temp
       }
     }
   }
-  if (shared && quotaOnly) {
+  // Out of quota everywhere, or every shared key rejected: users need their own key until the owner fixes it.
+  if (shared && (quotaOnly || dead.size === targets.length)) {
     await sysSet(EXHAUSTED_KEY, new Date().toISOString()).catch(() => {});
+    if (quotaOnly) await alertOwner("used up", `Every provider in the shared AI pool is out of quota (${[...new Set(targets.map((x) => PROVIDERS[x.provider].label))].join(", ")}). Applyer can't tailor resumes or answer questions for users without their own key.`);
     throw new SharedAiExhausted();
   }
   throw lastErr;
