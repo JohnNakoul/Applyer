@@ -44,13 +44,14 @@ export async function tailorResume(
   if (!s.enabled) return mainResume(bank, s);
 
   const pool = bank.items.filter((i) => !i.disabled);
+  const shape = resumeShape(pool, s);
   const swap = s.mode === "aggressive" || s.swapTechnologies;
   const addSkills = s.mode === "aggressive" || s.addMissingSkills;
 
   const rules = [
     "NEVER change company names, job titles, project names, schools or dates. You only choose which items appear and edit/reorder the bullet points under them.",
-    `Choose up to ${s.maxExperiences} experiences and up to ${s.maxProjects} projects, the most relevant to the job. Items marked "pinned": true MUST be included.`,
-    `Each item gets at most ${s.maxBulletsPerItem} bullets, most relevant first.`,
+    `Keep the same shape as the candidate's current resume: choose ${shape.experiences} experience(s) and ${shape.projects} project(s), the most relevant to the job (you may swap in a more relevant item from the list in place of a less relevant one). Items marked "pinned": true MUST be included.`,
+    `Each item keeps at most as many bullets as it has now (an item that isn't on the current resume gets at most ${shape.bullets}), most relevant first.`,
     s.mode === "select"
       ? "Copy chosen bullets VERBATIM from the item. Do not reword anything."
       : "Rewrite bullets to mirror the job description's wording and keywords (strong action verb, what you built, impact). You may merge, split or reorder bullets and move the most relevant ones first. Keep every claim, number and metric truthful to the original bullet; do not invent metrics.",
@@ -95,11 +96,27 @@ Return JSON:
     { temperature: 0.4 },
   );
 
-  return enforce(bank, pool, out, s, swap, addSkills);
+  return enforce(bank, pool, out, s, swap, addSkills, shape);
+}
+
+/**
+ * How big the tailored resume may be: the same as your current (main) resume, so a 2-project resume stays a
+ * 2-project resume. Falls back to the old fixed limits only when nothing is marked as on the main resume.
+ */
+function resumeShape(pool: ResumeItem[], s: Settings["tailoring"]) {
+  const main = pool.filter((i) => i.onMainResume);
+  if (!main.length) return { experiences: s.maxExperiences, projects: s.maxProjects, bullets: s.maxBulletsPerItem };
+  return {
+    experiences: main.filter((i) => i.kind === "experience").length,
+    projects: main.filter((i) => i.kind === "project").length,
+    bullets: Math.max(1, ...main.map((i) => i.bullets.length)),
+  };
 }
 
 /** Never trust the model blindly: re-apply the user's chosen rules deterministically. */
-function enforce(bank: ResumeBank, pool: ResumeItem[], out: LlmOut, s: Settings["tailoring"], swap: boolean, addSkills: boolean): TailoredResume {
+function enforce(bank: ResumeBank, pool: ResumeItem[], out: LlmOut, s: Settings["tailoring"], swap: boolean, addSkills: boolean, shape: ReturnType<typeof resumeShape>): TailoredResume {
+  // Bullet cap per item: what it has on your resume now (new items: the most any item has).
+  const cap = (i: ResumeItem) => (i.onMainResume ? Math.max(1, i.bullets.length) : shape.bullets);
   const byId = new Map(pool.map((i) => [i.id, i]));
   const build = (list: LlmOut["experiences"], kind: ResumeItem["kind"], max: number) => {
     const chosen: ResumeItem[] = [];
@@ -118,11 +135,11 @@ function enforce(bank: ResumeBank, pool: ResumeItem[], out: LlmOut, s: Settings[
         techs = techs.filter((t) => allowed.has(norm(t)));
         if (!techs.length) techs = orig.technologies;
       }
-      chosen.push({ ...orig, bullets: bullets.slice(0, s.maxBulletsPerItem), technologies: techs });
+      chosen.push({ ...orig, bullets: bullets.slice(0, cap(orig)), technologies: techs });
     }
     // Pinned items are mandatory.
     for (const p of pool.filter((i) => i.kind === kind && i.pinned)) {
-      if (!chosen.some((c) => c.id === p.id)) chosen.push({ ...p, bullets: p.bullets.slice(0, s.maxBulletsPerItem) });
+      if (!chosen.some((c) => c.id === p.id)) chosen.push({ ...p, bullets: p.bullets.slice(0, cap(p)) });
     }
     // Fall back to main-resume items if the model returned nothing usable.
     if (!chosen.length) chosen.push(...pool.filter((i) => i.kind === kind && i.onMainResume).slice(0, max));
@@ -130,8 +147,8 @@ function enforce(bank: ResumeBank, pool: ResumeItem[], out: LlmOut, s: Settings[
     return chosen.filter((c, idx) => c.pinned || idx < Math.max(max, pinnedCount)).slice(0, Math.max(max, pinnedCount));
   };
 
-  const experiences = build(out.experiences, "experience", s.maxExperiences).sort(byRecency);
-  const projects = build(out.projects, "project", s.maxProjects);
+  const experiences = build(out.experiences, "experience", shape.experiences).sort(byRecency);
+  const projects = build(out.projects, "project", shape.projects);
 
   let skills = (out.skills || []).map((g) => ({ name: g.name, items: Array.from(new Set(g.items || [])) }));
   if (!addSkills) {

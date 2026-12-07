@@ -1,11 +1,13 @@
 # Applyer's background worker: finds jobs, tailors resumes and applies.
-# Runs every 3 hours, and right away when you press "Run now" / approve something on the website.
+# Runs every 30 minutes from about 8 AM to 9 PM Eastern (UTC hours 12-01 cover both summer and winter time),
+# and right away when you press "Run now" / approve something on the website. Each user's own interval and
+# hours (Settings → How Applyer applies) decide whether there's anything to do for them on a given run.
 # Free: uses GitHub Actions minutes (2,000/month on private repos, unlimited on public ones).
 name: worker
 
 on:
   schedule:
-    - cron: "17 */3 * * *"
+    - cron: "7,37 12-23,0-1 * * *"
   workflow_dispatch:
 
 concurrency:

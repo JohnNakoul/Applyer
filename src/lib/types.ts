@@ -164,7 +164,12 @@ export type Settings = {
   resumeTemplate: { id: "jake" | "classic" | "modern" | "compact" | "twocol" | "custom"; accent: string };
   /** How cover letters are written when one is used (see apply.coverLetter for when). */
   coverLetterTailoring: { source: "base" | "scratch"; strength: "light" | "full" };
-  schedule: { enabled: boolean; intervalMinutes: number };
+  schedule: {
+    enabled: boolean;
+    intervalMinutes: number;
+    /** Only run on its own between these hours, Eastern time (when most jobs get posted). Run now works any time. */
+    activeHours: { start: number; end: number };
+  };
   notifications: {
     emailEnabled: boolean;
     gmailUser: string;

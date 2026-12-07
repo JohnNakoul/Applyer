@@ -9,7 +9,6 @@ import { Button, cx, Field, Input, OptionCard, Progress, Select } from "@/compon
 import { AiKeyCard } from "@/components/AiKey";
 import { EducationEditor, ExperienceEditor } from "@/components/ProfileEditors";
 import { ApplySection, NotificationsSection, SearchSection, SourcesSection, TailoringSection } from "@/components/SettingsSections";
-import { TemplatePicker } from "@/components/TemplatePicker";
 import { WorkAuthEditor, workCountries } from "@/components/WorkAuthEditor";
 import { CATALOG, companiesForTracks, MAJORS } from "@/lib/catalog";
 import type { ResumeContact } from "@/lib/resume/import";
@@ -19,13 +18,13 @@ type ResumeChoice = "upload" | "build" | "later";
 
 // The resume comes early so it can fill in the steps after it (contact, studies, experience).
 // Order: you (resume → details → studies → experience → work authorization), then what you want (roles → companies → sources),
-// then how Applyer works for you (tailoring → resume look → applying → notifications).
+// then how Applyer works for you (tailoring → applying → notifications), and finally your own AI key.
 const ALL_STEPS = [
   "Welcome",
-  "Connect AI",
   "Your resume",
   "About you",
-  "Your studies",
+  "Your field",
+  "Your degrees",
   "Work experience",
   "Work authorization",
   "What you're looking for",
@@ -33,9 +32,9 @@ const ALL_STEPS = [
   "Your companies",
   "Where to look",
   "Resume tailoring",
-  "Resume look",
   "How to apply",
   "Notifications",
+  "Connect AI",
   "All set",
 ] as const;
 /** Settings the setup page doesn't own: other components save these themselves, so never send stale copies. */
@@ -117,8 +116,9 @@ export default function Setup() {
     setBank(b);
     up((p) => {
       const fill = (cur: string | undefined, v: string | undefined) => (cur && cur.trim() ? cur : v?.trim() || cur || "");
-      p.firstName = fill(p.firstName, c.firstName);
-      p.lastName = fill(p.lastName, c.lastName);
+      // The name on your resume beats the one from your Google/GitHub account.
+      if (c.firstName?.trim()) p.firstName = c.firstName.trim();
+      if (c.lastName?.trim()) p.lastName = c.lastName.trim();
       p.email = fill(p.email, c.email);
       p.phone = fill(p.phone, c.phone);
       p.address.city = fill(p.address.city, c.city);
@@ -139,14 +139,14 @@ export default function Setup() {
     switch (STEPS[step]) {
       case "About you":
         return !!(profile.firstName.trim() && profile.lastName.trim() && /@/.test(profile.email) && profile.phone.trim());
-      case "Your studies":
-        return (majorId !== "other" || customMajor.trim().length > 1) && profile.education.some((e) => e.school.trim());
+      case "Your field":
+        return majorId !== "other" || customMajor.trim().length > 1;
+      case "Your degrees":
+        return profile.education.some((e) => e.school.trim());
       case "What you're looking for":
         return settings.search.jobTypes.length > 0 && settings.search.countries.length > 0 && settings.search.roleKeywords.length > 0;
       case "Where to apply":
         return tracks.length > 0;
-      case "Connect AI":
-        return aiOk;
       case "Notifications":
         return !settings.notifications.emailEnabled || !settings.notifications.to || /@/.test(settings.notifications.to);
       case "Your resume":
@@ -161,7 +161,7 @@ export default function Setup() {
     setBusy(true);
     try {
       const name = STEPS[step];
-      if (name === "About you" || name === "Your studies" || name === "Work authorization") await send("/api/profile", "PUT", profile);
+      if (name === "About you" || name === "Your degrees" || name === "Work authorization") await send("/api/profile", "PUT", profile);
       if (name === "Work experience") {
         const clean = { ...bank, items: bank.items.filter((i) => i.kind !== "experience" || i.title.trim() || i.organization?.trim()) };
         await send("/api/resume", "PUT", clean);
@@ -234,14 +234,13 @@ export default function Setup() {
             </StepIntro>
           )}
 
-          {stepName === "Your studies" && (
-            <StepIntro title="What do you study?" subtitle="This picks the roles, keywords and companies that fit you. You can change it any time.">
+          {stepName === "Your field" && (
+            <StepIntro title="What's your field?" subtitle="This picks the roles, keywords and companies that fit you. You can change it any time.">
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {MAJORS.map((m) => (
                   <OptionCard
                     key={m.id}
                     on={majorId === m.id}
-                    icon={m.emoji}
                     title={m.label}
                     onClick={() => {
                       setMajorId(m.id);
@@ -257,8 +256,11 @@ export default function Setup() {
                   <Input value={customMajor} onChange={(e) => setCustomMajor(e.target.value)} placeholder="e.g. Architecture, Psychology, Nursing" />
                 </Field>
               )}
-              <SubLabel className="mt-8">Your degrees</SubLabel>
-              <p className="-mt-1.5 mb-3 text-[13px] text-muted">Add each one, e.g. your bachelor&apos;s and your master&apos;s. Pick from the list or type your own.</p>
+            </StepIntro>
+          )}
+
+          {stepName === "Your degrees" && (
+            <StepIntro title="Your degrees" subtitle="Add each one, e.g. your bachelor's and your master's. Pick from the lists or type your own.">
               <EducationEditor value={profile.education} onChange={(list) => up((p) => (p.education = list))} />
             </StepIntro>
           )}
@@ -299,9 +301,14 @@ export default function Setup() {
           {stepName === "Your companies" && <CompanyStep companies={chosenCompanies} setCompanies={setCompanies} everything={tracks.includes("everything")} />}
 
           {stepName === "Connect AI" && (
-            <StepIntro title="Connect your free AI key">
+            <StepIntro title="Last step: your free AI key">
               <AiKeyCard settings={settings} onChange={(n) => setSettings({ ...settings, llm: n.llm })} />
-              {settings.llm.managed && <p className="mt-4 text-[13px] text-muted">You can also continue without one for now and add it later in Settings.</p>}
+              {settings.llm.managed && <p className="mt-4 text-[13px] text-muted">You can also finish without one for now (Applyer uses the shared key) and add yours later in Settings.</p>}
+              {!aiOk && (
+                <p className="mt-4 rounded-2xl bg-amber-500/10 p-4 text-[13px] text-amber-800 dark:text-amber-300">
+                  Without a key, Applyer can find jobs but can&apos;t tailor resumes or answer questions. You can add one later in Settings.
+                </p>
+              )}
             </StepIntro>
           )}
 
@@ -330,12 +337,6 @@ export default function Setup() {
             </StepIntro>
           )}
 
-          {stepName === "Resume look" && (
-            <StepIntro title="Pick how your resume looks" subtitle="Every resume Applyer sends uses this template. You can change it any time on the Resume page.">
-              <TemplatePicker />
-            </StepIntro>
-          )}
-
           {stepName === "Notifications" && (
             <StepIntro title="Email notifications" subtitle="Get an email when Applyer needs you (approvals, CAPTCHAs, sign-ins), with the tailored resume attached.">
               <NotificationsSection s={settings} up={upS} />
@@ -349,6 +350,7 @@ export default function Setup() {
               setChoice={setResumeChoice}
               done={resumeDone}
               onImported={(summary, b, c) => (setResumeDone(summary), applyResume(b, c))}
+              aiCard={<AiKeyCard settings={settings} onChange={(n) => setSettings({ ...settings, llm: n.llm })} compact />}
             />
           )}
 
@@ -407,11 +409,6 @@ export default function Setup() {
               <ArrowLeft className="size-4" /> Back
             </Button>
             <div className="flex items-center gap-2">
-              {stepName === "Connect AI" && !aiOk && (
-                <Button variant="ghost" onClick={() => setStep((s) => s + 1)} disabled={busy}>
-                  Skip for now
-                </Button>
-              )}
               <Button size="lg" onClick={next} loading={busy} disabled={!canContinue}>
                 {step === 0 ? "Let's start" : STEPS[step + 1] === "All set" ? "Finish setup" : "Continue"} {!busy && <ArrowRight className="size-4" />}
               </Button>
@@ -526,7 +523,9 @@ function ResumeStep({
   setChoice,
   done,
   onImported,
+  aiCard,
 }: {
+  aiCard: React.ReactNode;
   aiOk: boolean;
   choice: ResumeChoice;
   setChoice: (c: ResumeChoice) => void;
@@ -563,9 +562,10 @@ function ResumeStep({
         <OptionCard on={choice === "later"} onClick={() => setChoice("later")} title="I'll do it later" description="Fill in the next steps by hand. You can add a resume from the Resume page." />
       </div>
       {choice !== "later" && !aiOk && (
-        <p className="mt-5 rounded-2xl bg-amber-500/10 p-4 text-[13px] leading-relaxed text-amber-800 dark:text-amber-300">
-          Reading and writing resumes uses the AI. Go back one step to connect it, or choose &ldquo;I&apos;ll do it later&rdquo;.
-        </p>
+        <div className="mt-5 rounded-2xl border border-line bg-surface p-5">
+          <p className="mb-4 text-[13px] font-medium">Reading resumes uses the AI. Connect your free key first:</p>
+          {aiCard}
+        </div>
       )}
       {choice === "upload" && aiOk && (
         <div className="mt-5">

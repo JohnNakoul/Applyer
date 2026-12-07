@@ -82,6 +82,11 @@ async function handle(cmd: Command, deadline: number) {
   }));
 }
 
+/** The hour (0-23) right now in Eastern time. */
+function easternHour(now = new Date()) {
+  return Number(new Intl.DateTimeFormat("en-US", { timeZone: "America/Toronto", hour: "numeric", hourCycle: "h23" }).format(now));
+}
+
 /** Users whose automatic schedule is due. */
 async function dueUsers(): Promise<number[]> {
   const users = await all<{ id: number }>(`SELECT id FROM users WHERE ${MINE.replace("user_id", "id")} ORDER BY id`);
@@ -90,6 +95,9 @@ async function dueUsers(): Promise<number[]> {
     await runAs(u.id, async () => {
       const s = await getSettings();
       if (!s.setupDone || !s.schedule.enabled) return;
+      const { start, end } = s.schedule.activeHours;
+      const h = easternHour();
+      if (start !== end && !(start < end ? h >= start && h < end : h >= start || h < end)) return; // outside your hours
       const last = await kvGet<string | null>("lastCycleAt", null);
       if (!last || Date.now() - new Date(last).getTime() > s.schedule.intervalMinutes * 60_000 - 60_000) due.push(u.id);
     });

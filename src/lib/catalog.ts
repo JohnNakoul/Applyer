@@ -174,6 +174,37 @@ const EXTRA: CompanySeed[] = [
   own("Edelman", "https://www.edelman.com/careers"),
   own("Canva", "https://www.lifeatcanva.com/en/jobs/"),
   own("Rippling", "https://www.rippling.com/careers"),
+  // More fields: security, IT services, engineering firms, energy, chemicals, logistics, healthcare, media
+  own("Palo Alto Networks", "https://jobs.paloaltonetworks.com/"),
+  own("Fortinet", "https://www.fortinet.com/corporate/careers"),
+  own("Zscaler", "https://www.zscaler.com/careers"),
+  own("CGI", "https://www.cgi.com/en/careers"),
+  own("Desjardins", "https://www.desjardins.com/ca/careers/"),
+  own("Intact Financial", "https://careers.intactfc.com/", ["Intact"]),
+  own("AECOM", "https://aecom.jobs/"),
+  own("WSP", "https://www.wsp.com/en-gl/careers", ["WSP Global"]),
+  own("AtkinsRéalis", "https://careers.atkinsrealis.com/", ["SNC-Lavalin"]),
+  own("Jacobs", "https://jacobs.com/careers"),
+  own("Bechtel", "https://jobs.bechtel.com/"),
+  own("Hydro-Québec", "https://www.hydroquebec.com/emplois/"),
+  own("Hydro One", "https://www.hydroone.com/careers"),
+  own("Enbridge", "https://www.enbridge.com/careers"),
+  own("Siemens", "https://jobs.siemens.com/"),
+  own("Schneider Electric", "https://www.se.com/ww/en/about-us/careers/"),
+  own("Dow", "https://corporate.dow.com/en-us/careers.html"),
+  own("BASF", "https://www.basf.com/global/en/careers.html"),
+  own("ExxonMobil", "https://jobs.exxonmobil.com/"),
+  own("3M", "https://www.3m.com/3M/en_US/careers-us/"),
+  own("UPS", "https://www.jobs-ups.com/"),
+  own("FedEx", "https://careers.fedex.com/"),
+  own("Kaiser Permanente", "https://www.kaiserpermanente.org/careers"),
+  own("Mayo Clinic", "https://jobs.mayoclinic.org/"),
+  own("University Health Network", "https://www.uhn.ca/Careers", ["UHN"]),
+  own("Thomson Reuters", "https://careers.thomsonreuters.com/"),
+  own("The New York Times", "https://www.nytco.com/careers/", ["New York Times"]),
+  own("Bell Canada", "https://jobs.bce.ca/", ["Bell", "BCE"]),
+  own("Rogers", "https://jobs.rogers.com/", ["Rogers Communications"]),
+  own("CBC/Radio-Canada", "https://cbc.radio-canada.ca/en/careers", ["CBC", "Radio-Canada"]),
 ];
 
 export const CATALOG: CompanySeed[] = (() => {
@@ -190,7 +221,6 @@ export type Track = { id: string; label: string; description: string; companies:
 export type Major = {
   id: string;
   label: string;
-  emoji: string;
   roleKeywords: string[];
   excludeKeywords: string[];
   tracks: Track[];
@@ -230,7 +260,6 @@ export const MAJORS: Major[] = [
   {
     id: "cs",
     label: "Computer Science / Software Engineering",
-    emoji: "💻",
     roleKeywords: ["software engineer", "software developer", "software development engineer", "swe", "backend", "back end", "frontend", "front end", "full stack", "fullstack", "mobile engineer", "platform engineer", "infrastructure engineer", "machine learning engineer", "site reliability", "developer"],
     excludeKeywords: SENIOR,
     tracks: [
@@ -246,7 +275,6 @@ export const MAJORS: Major[] = [
   {
     id: "ece",
     label: "Computer / Electrical Engineering",
-    emoji: "🔌",
     roleKeywords: ["hardware engineer", "electrical engineer", "asic", "fpga", "firmware", "embedded", "silicon", "chip", "verification engineer", "design verification", "analog", "digital design", "rf engineer", "power electronics", "physical design", "systems engineer", "software engineer"],
     excludeKeywords: SENIOR,
     tracks: [
@@ -259,7 +287,6 @@ export const MAJORS: Major[] = [
   {
     id: "data",
     label: "Data Science / Statistics / Analytics",
-    emoji: "📊",
     roleKeywords: ["data scientist", "data science", "data analyst", "data engineer", "machine learning", "analytics", "business intelligence", "quantitative analyst", "quantitative researcher", "research scientist", "statistician", "decision scientist"],
     excludeKeywords: SENIOR,
     tracks: [
@@ -273,7 +300,6 @@ export const MAJORS: Major[] = [
   {
     id: "mech",
     label: "Mechanical / Aerospace / Industrial Engineering",
-    emoji: "🚀",
     roleKeywords: ["mechanical engineer", "aerospace engineer", "manufacturing engineer", "design engineer", "propulsion", "structures engineer", "test engineer", "robotics engineer", "hardware engineer", "industrial engineer", "quality engineer", "process engineer", "mechatronics"],
     excludeKeywords: SENIOR,
     tracks: [
@@ -286,7 +312,6 @@ export const MAJORS: Major[] = [
   {
     id: "finance",
     label: "Business / Finance / Economics",
-    emoji: "📈",
     roleKeywords: ["analyst", "investment banking", "financial analyst", "finance", "private equity", "equity research", "sales and trading", "sales & trading", "asset management", "wealth management", "strategy", "business analyst", "operations", "consultant", "associate", "risk"],
     excludeKeywords: SENIOR,
     tracks: [
@@ -300,7 +325,6 @@ export const MAJORS: Major[] = [
   {
     id: "accounting",
     label: "Accounting",
-    emoji: "🧾",
     roleKeywords: ["accountant", "accounting", "audit", "tax", "assurance", "controller", "financial reporting", "staff accountant", "advisory"],
     excludeKeywords: SENIOR,
     tracks: [
@@ -312,7 +336,6 @@ export const MAJORS: Major[] = [
   {
     id: "marketing",
     label: "Marketing / Communications",
-    emoji: "📣",
     roleKeywords: ["marketing", "brand", "growth", "content", "social media", "communications", "product marketing", "digital marketing", "marketing coordinator", "community", "public relations", "pr "],
     excludeKeywords: SENIOR,
     tracks: [
@@ -326,7 +349,6 @@ export const MAJORS: Major[] = [
   {
     id: "sales",
     label: "Sales",
-    emoji: "🤝",
     roleKeywords: ["sales", "account executive", "sales development", "business development", "account manager", "sales associate", "client advisor", "client advisor", "customer success", "sales representative", "brand ambassador", "client services"],
     excludeKeywords: SENIOR,
     tracks: [
@@ -339,7 +361,6 @@ export const MAJORS: Major[] = [
   {
     id: "design",
     label: "Design (UX / Product / Graphic)",
-    emoji: "🎨",
     roleKeywords: ["product designer", "ux designer", "ui designer", "ux/ui", "ui/ux", "ux researcher", "user researcher", "visual designer", "graphic designer", "interaction designer", "brand designer", "designer"],
     excludeKeywords: SENIOR,
     tracks: [
@@ -352,7 +373,6 @@ export const MAJORS: Major[] = [
   {
     id: "life_sciences",
     label: "Biology / Health / Life Sciences",
-    emoji: "🧬",
     roleKeywords: ["research associate", "research assistant", "lab", "laboratory", "scientist", "clinical", "biology", "bioinformatics", "regulatory", "quality", "chemist", "biotech"],
     excludeKeywords: SENIOR,
     tracks: [
@@ -361,9 +381,180 @@ export const MAJORS: Major[] = [
     ],
   },
   {
+    id: "cybersecurity",
+    label: "Cybersecurity",
+    roleKeywords: ["security engineer", "security analyst", "cybersecurity", "cyber security", "information security", "application security", "appsec", "soc analyst", "penetration", "threat", "incident response", "detection engineer", "security"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "security", label: "Security companies", description: "Endpoint, network, cloud and identity security", companies: ["CrowdStrike", "Palo Alto Networks", "Fortinet", "Zscaler", "Cloudflare", "Okta", "1Password", "Vanta", "Datadog", "Elastic"] },
+      { id: "big_tech", label: "Big Tech", description: "Security teams at the largest tech companies", companies: BIG_TECH },
+      { id: "banks", label: "Banks & insurance", description: "Security and fraud teams at financial firms", companies: [...BANKS, "Desjardins", "Intact Financial"] },
+      everything("Any company with a matching security role"),
+    ],
+  },
+  {
+    id: "it",
+    label: "Information Technology / Information Systems",
+    roleKeywords: ["it support", "it analyst", "systems administrator", "sysadmin", "help desk", "service desk", "technical support", "network administrator", "network engineer", "systems analyst", "business systems", "information technology", "it intern"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "big_tech", label: "Big Tech", description: "IT and corporate engineering at large tech companies", companies: BIG_TECH },
+      { id: "finance", label: "Banks & insurance", description: "IT at banks and insurers", companies: [...BANKS, "Manulife", "Sun Life", "Intact Financial", "Desjardins"] },
+      { id: "services", label: "IT services & consulting", description: "Consulting and IT services firms", companies: ["Accenture", "Deloitte", "CGI", "IBM", "KPMG", "PwC", "EY"] },
+      everything("Any company with a matching IT role"),
+    ],
+  },
+  {
+    id: "product",
+    label: "Product Management",
+    roleKeywords: ["product manager", "associate product manager", "apm", "product analyst", "product owner", "technical program manager", "program manager", "product operations"],
+    excludeKeywords: SENIOR.filter((k) => k !== "manager"),
+    tracks: [
+      { id: "big_tech", label: "Big Tech", description: "APM programs at the largest tech companies", companies: BIG_TECH },
+      { id: "startups", label: "Startups & scale-ups", description: "Product roles at fast-growing companies", companies: STARTUPS },
+      { id: "fintech", label: "Fintech", description: "Payments and consumer finance products", companies: FINTECH_TRADING.slice(0, 17) },
+      everything("Any company with a matching product role"),
+    ],
+  },
+  {
+    id: "math",
+    label: "Mathematics / Statistics / Actuarial Science",
+    roleKeywords: ["actuarial", "actuary", "quantitative", "quant", "statistician", "statistics", "data analyst", "risk analyst", "mathematician", "research analyst"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "quant", label: "Quant trading", description: "Trading firms and hedge funds", companies: ASSET_MGMT },
+      { id: "insurance", label: "Insurance", description: "Actuarial and risk teams", companies: ["Manulife", "Sun Life", "Intact Financial", "Desjardins"] },
+      { id: "banking", label: "Banking", description: "Risk and analytics at banks", companies: BANKS },
+      everything("Any company with a matching role"),
+    ],
+  },
+  {
+    id: "economics",
+    label: "Economics",
+    roleKeywords: ["economist", "economic", "research analyst", "policy analyst", "analyst", "consultant", "associate"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "consulting", label: "Consulting", description: "Strategy and economic consulting", companies: CONSULTING },
+      { id: "banking", label: "Banking", description: "Banks (US & Canada)", companies: BANKS },
+      { id: "asset", label: "Asset management", description: "Research and investment roles", companies: ASSET_MGMT },
+      everything("Any company with a matching role"),
+    ],
+  },
+  {
+    id: "business",
+    label: "Business / Management / Entrepreneurship",
+    roleKeywords: ["business analyst", "business operations", "operations analyst", "strategy", "bizops", "management trainee", "rotational", "associate", "coordinator", "analyst"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "tech_biz", label: "Tech (biz ops & strategy)", description: "Business roles at tech companies", companies: TECH_BIZ },
+      { id: "consulting", label: "Consulting", description: "Strategy and management consulting", companies: CONSULTING },
+      { id: "consumer", label: "Consumer brands", description: "Brand, retail and CPG", companies: CONSUMER },
+      everything("Any company with a matching business role"),
+    ],
+  },
+  {
+    id: "industrial",
+    label: "Industrial Engineering / Supply Chain / Operations",
+    roleKeywords: ["supply chain", "operations", "logistics", "procurement", "industrial engineer", "manufacturing engineer", "process engineer", "quality engineer", "planner", "buyer"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "tech_ops", label: "Tech & e-commerce operations", description: "Fulfillment and operations at tech companies", companies: ["Amazon", "Tesla", "Apple", "Shopify", "Walmart", "Instacart", "DoorDash", "Uber"] },
+      { id: "logistics", label: "Logistics", description: "Shipping and distribution", companies: ["UPS", "FedEx", "Walmart", "Amazon"] },
+      { id: "manufacturing", label: "Manufacturing", description: "Aerospace, automotive and industrial", companies: ["Tesla", "Boeing", "Bombardier", "General Motors", "Ford", "3M", "Siemens"] },
+      everything("Any company with a matching operations role"),
+    ],
+  },
+  {
+    id: "civil",
+    label: "Civil / Construction / Structural Engineering",
+    roleKeywords: ["civil engineer", "structural", "construction", "site engineer", "project engineer", "geotechnical", "transportation engineer", "water resources", "estimator", "civil"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "firms", label: "Engineering firms", description: "Design and construction firms", companies: ["AECOM", "WSP", "AtkinsRéalis", "Jacobs", "Bechtel"] },
+      { id: "utilities", label: "Utilities & infrastructure", description: "Power and infrastructure owners", companies: ["Hydro-Québec", "Hydro One", "Enbridge"] },
+      everything("Any company with a matching civil role"),
+    ],
+  },
+  {
+    id: "chemical",
+    label: "Chemical / Materials Engineering",
+    roleKeywords: ["chemical engineer", "process engineer", "materials engineer", "materials scientist", "chemist", "r&d", "formulation"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "chemicals", label: "Chemicals & energy", description: "Chemicals, materials and energy companies", companies: ["Dow", "BASF", "ExxonMobil", "3M"] },
+      { id: "pharma", label: "Pharma & biotech", description: "Process development and manufacturing", companies: BIOTECH },
+      { id: "semis", label: "Semiconductors", description: "Process and materials engineering in chips", companies: ["Intel", "Applied Materials", "Micron", "Texas Instruments"] },
+      everything("Any company with a matching role"),
+    ],
+  },
+  {
+    id: "energy",
+    label: "Power / Energy / Environmental Engineering",
+    roleKeywords: ["energy", "power systems", "renewable", "sustainability", "environmental", "electrical engineer", "grid", "utilities"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "utilities", label: "Utilities & power", description: "Generation, grid and electrical equipment", companies: ["Hydro-Québec", "Hydro One", "Enbridge", "Siemens", "Schneider Electric"] },
+      { id: "cleantech", label: "Clean tech & EVs", description: "Electric vehicles and batteries", companies: ["Tesla", "Rivian", "Lucid Motors"] },
+      everything("Any company with a matching energy role"),
+    ],
+  },
+  {
+    id: "physics",
+    label: "Physics",
+    roleKeywords: ["physicist", "physics", "optical", "photonics", "quantum", "research scientist", "research engineer", "scientist"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "deeptech", label: "Deep tech & space", description: "Chips, space and hardware research", companies: ["NVIDIA", "Intel", "Applied Materials", "SpaceX", "Blue Origin", "MDA Space", "Tenstorrent"] },
+      { id: "quant", label: "Quant trading", description: "Physics grads are welcome in quant", companies: ASSET_MGMT },
+      everything("Any company with a matching role"),
+    ],
+  },
+  {
+    id: "hr",
+    label: "Human Resources",
+    roleKeywords: ["human resources", "hr", "people operations", "recruiter", "recruiting", "talent acquisition", "people partner", "hr coordinator"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "tech", label: "Tech companies", description: "People teams at tech companies", companies: TECH_BIZ },
+      { id: "consulting", label: "Consulting & Big 4", description: "HR at professional services firms", companies: [...CONSULTING, ...BIG4] },
+      everything("Any company with a matching HR role"),
+    ],
+  },
+  {
+    id: "comms",
+    label: "Communications / Media / Journalism",
+    roleKeywords: ["communications", "public relations", "pr", "content", "journalist", "reporter", "editor", "copywriter", "social media", "media"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "media", label: "Media & news", description: "Newsrooms, publishers and broadcasters", companies: ["The New York Times", "Thomson Reuters", "Bloomberg", "Disney", "Netflix", "Spotify", "CBC/Radio-Canada", "Bell Canada", "Rogers"] },
+      { id: "agencies", label: "Agencies", description: "PR and advertising agencies", companies: AGENCIES },
+      { id: "tech_marketing", label: "Tech companies", description: "Communications at tech companies", companies: TECH_MARKETING },
+      everything("Any company with a matching role"),
+    ],
+  },
+  {
+    id: "law",
+    label: "Law / Legal Studies",
+    roleKeywords: ["legal", "law clerk", "paralegal", "counsel", "legal assistant", "compliance", "regulatory", "contracts"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "corporate", label: "Corporate legal & compliance", description: "Legal and compliance at banks and firms", companies: [...BANKS, ...BIG4] },
+      everything("Any company with a matching legal role"),
+    ],
+  },
+  {
+    id: "healthcare",
+    label: "Nursing / Healthcare",
+    roleKeywords: ["nurse", "nursing", "registered nurse", "clinical", "patient", "health", "care coordinator", "medical"],
+    excludeKeywords: SENIOR,
+    tracks: [
+      { id: "hospitals", label: "Hospitals & health systems", description: "Hospitals and care providers", companies: ["Kaiser Permanente", "Mayo Clinic", "University Health Network"] },
+      everything("Any company with a matching healthcare role"),
+    ],
+  },
+  {
     id: "other",
     label: "Something else",
-    emoji: "✨",
     roleKeywords: [],
     excludeKeywords: SENIOR,
     tracks: [everything("Any company with a role matching your keywords")],

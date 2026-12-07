@@ -39,7 +39,7 @@ Applyer doesn't solve CAPTCHAs. When a site needs a human, it stops and asks you
 |---|---|---|
 | Website and API | Vercel (Hobby) | Free |
 | Database (also stores resumes) | Neon | Free (0.5 GB) |
-| Background worker | GitHub Actions | Free and unlimited on public repos |
+| Background worker (every 30 min, 8 AM–9 PM Eastern) | GitHub Actions | Free and unlimited on public repos |
 | AI | Google Gemini: each user adds their own free key (optional shared key) | Free |
 | Sign-in sites | The Chrome extension, in the user's own browser | Free |
 

@@ -45,7 +45,7 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
 11. **"Downbad" mode:** apply broadly through LinkedIn/Indeed/Adzuna sources.
 12. **Chrome extension** (`/extension` page, `extension/`): fills forms in the user's own browser for sign-in sites and LinkedIn Easy Apply.
 13. **Sign-in options:** email + password, or Google / GitHub / Discord.
-14. **Runs while the user is offline:** a GitHub Actions cron runs about every 3 hours.
+14. **Runs while the user is offline:** a GitHub Actions cron runs every 30 minutes, 8 AM–9 PM Eastern; each user picks their own interval (30 min–6 h) and active hours (default 8 AM–8 PM ET).
 
 ## 2. Owner's decisions (don't re-ask, don't undo)
 

@@ -9,6 +9,8 @@ import Link from "next/link";
 import { Button, Chip, cx, Field, Input, OptionCard, Select, TagInput, Toggle } from "./ui";
 import type { Settings, TailorMode } from "@/lib/types";
 
+const HOURS = Array.from({ length: 25 }, (_, h) => ({ value: String(h), label: h === 0 || h === 24 ? "midnight" : h === 12 ? "noon" : h < 12 ? `${h} AM` : `${h - 12} PM` }));
+
 type Props = { s: Settings; up: (fn: (x: Settings) => void) => void };
 
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
@@ -30,13 +32,28 @@ export function ApplySection({ s, up }: Props) {
       </div>
       <div className="mt-6 grid gap-5 md:grid-cols-2">
         <Toggle checked={s.apply.dryRun} onChange={(v) => up((x) => (x.apply.dryRun = v))} label="Practice mode" description="Fills forms and saves screenshots, but doesn't submit." />
-        <Toggle checked={s.schedule.enabled} onChange={(v) => up((x) => (x.schedule.enabled = v))} label="Keep going on its own" description="Finds jobs and applies every few hours, even when you're offline." />
+        <Toggle checked={s.schedule.enabled} onChange={(v) => up((x) => (x.schedule.enabled = v))} label="Keep going on its own" description="Finds jobs and applies on the schedule below, even when you're offline." />
         <Toggle checked={s.apply.tryOtherSites} onChange={(v) => up((x) => (x.apply.tryOtherSites = v))} label="Try other career sites" description="Use the step-by-step form filler on sites without a dedicated adapter (beta)." />
       </div>
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         <Field label="Max applications per day"><Input type="number" min={1} value={s.apply.maxPerDay} onChange={(e) => up((x) => (x.apply.maxPerDay = num(e.target.value, 1)))} /></Field>
         <Field label="Pause between applications (sec)"><Input type="number" min={0} value={s.apply.delaySeconds} onChange={(e) => up((x) => (x.apply.delaySeconds = num(e.target.value)))} /></Field>
-        <Field label="Check for jobs every (hours)" hint="The site runs every 3 hours at most."><Input type="number" min={3} value={Math.round(s.schedule.intervalMinutes / 60)} onChange={(e) => up((x) => (x.schedule.intervalMinutes = num(e.target.value, 3) * 60))} /></Field>
+        <Field label="Check for new jobs every">
+          <Select
+            value={String(s.schedule.intervalMinutes)}
+            onChange={(e) => up((x) => (x.schedule.intervalMinutes = Number(e.target.value)))}
+            options={[30, 60, 120, 180, 360].map((m) => ({ value: String(m), label: m < 60 ? `${m} minutes` : m === 60 ? "hour" : `${m / 60} hours` }))}
+          />
+        </Field>
+      </div>
+      <div className="mt-4 grid gap-4 sm:grid-cols-3">
+        <Field label="Only between (Eastern time)" hint="When most jobs get posted. Run now works any time.">
+          <div className="flex items-center gap-2">
+            <Select value={String(s.schedule.activeHours.start)} onChange={(e) => up((x) => (x.schedule.activeHours.start = Number(e.target.value)))} options={HOURS} />
+            <span className="text-sm text-muted">and</span>
+            <Select value={String(s.schedule.activeHours.end)} onChange={(e) => up((x) => (x.schedule.activeHours.end = Number(e.target.value)))} options={HOURS} />
+          </div>
+        </Field>
       </div>
     </>
   );
@@ -139,21 +156,18 @@ export function TailoringSection({ s, up }: Props) {
             Your resume may list technologies you haven&apos;t used. Interviewers often ask about them, so be ready to talk about anything it claims.
           </div>
         )}
-        <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-          <Field label="Max experiences"><Input type="number" min={0} value={s.tailoring.maxExperiences} onChange={(e) => up((x) => (x.tailoring.maxExperiences = num(e.target.value)))} /></Field>
-          <Field label="Max projects"><Input type="number" min={0} value={s.tailoring.maxProjects} onChange={(e) => up((x) => (x.tailoring.maxProjects = num(e.target.value)))} /></Field>
-          <Field label="Bullets per item"><Input type="number" min={1} value={s.tailoring.maxBulletsPerItem} onChange={(e) => up((x) => (x.tailoring.maxBulletsPerItem = num(e.target.value, 1)))} /></Field>
-          <Field label="Target ATS score"><Input type="number" min={0} max={100} value={s.tailoring.minAtsScore} onChange={(e) => up((x) => (x.tailoring.minAtsScore = num(e.target.value)))} /></Field>
+        <div className="max-w-xs">
+          <Field label="Target ATS score" hint="Applyer re-tailors until your resume reaches this keyword score (0-100).">
+            <Input type="number" min={0} max={100} value={s.tailoring.minAtsScore} onChange={(e) => up((x) => (x.tailoring.minAtsScore = num(e.target.value)))} />
+          </Field>
         </div>
+        <p className="-mt-2 text-[13px] text-muted">Tailored resumes keep the shape of yours: the same number of experiences and projects, and no more bullet points per item than you have now.</p>
         <div className="grid gap-5 md:grid-cols-2">
           <Toggle checked={s.tailoring.swapTechnologies} onChange={(v) => up((x) => (x.tailoring.swapTechnologies = v))} label="Swap technologies to match the job" />
           <Toggle checked={s.tailoring.addMissingSkills} onChange={(v) => up((x) => (x.tailoring.addMissingSkills = v))} label="Add the job's skills to my skills list" />
           <Toggle checked={s.tailoring.includeSummary} onChange={(v) => up((x) => (x.tailoring.includeSummary = v))} label="Add a short summary at the top" />
           <Toggle checked={s.tailoring.onePage} onChange={(v) => up((x) => (x.tailoring.onePage = v))} label="Keep it to one page" />
         </div>
-        <p className="text-[13px] text-muted">
-          Template and cover letter options are on the <Link href="/resume" className="text-accent hover:underline">Resume</Link> page.
-        </p>
       </div>
     </>
   );

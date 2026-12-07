@@ -11,6 +11,7 @@ const RULES: [label: string, sql: string][] = [
   ["screenshots", "DELETE FROM files WHERE path LIKE 'screenshots/%' AND created_at < now() - interval '1 day'"],
   ["screenshot links", "UPDATE applications SET screenshot = NULL WHERE screenshot IS NOT NULL AND updated_at < now() - interval '1 day'"],
   // "Try it" previews on the Resume page.
+  ["template previews", "DELETE FROM files WHERE path LIKE 'thumbs/%' AND created_at < now() - interval '7 days'"],
   ["previews", "DELETE FROM files WHERE path LIKE 'resumes/%-preview-%' AND created_at < now() - interval '1 day'"],
   // Older builds of your main resume (the newest one is always kept).
   [

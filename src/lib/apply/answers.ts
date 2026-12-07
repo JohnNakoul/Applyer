@@ -50,6 +50,34 @@ export function bestOption(desired: string, options: string[]): string | null {
   return bestScore >= 0.5 ? best : null;
 }
 
+const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+/** "Jan. 2027", "January 2027", "2027-01", "01/2027", "2027" → first day of that month, or null. */
+export function parseMonthYear(text?: string): Date | null {
+  const t = (text || "").toLowerCase().trim();
+  if (!t || /present|current|now/.test(t)) return null;
+  let m = t.match(/([a-z]{3})[a-z]*\.?\s+(\d{4})/);
+  if (m && MONTHS.includes(m[1])) return new Date(Number(m[2]), MONTHS.indexOf(m[1]), 1);
+  m = t.match(/(\d{4})[-/](\d{1,2})/);
+  if (m) return new Date(Number(m[1]), Number(m[2]) - 1, 1);
+  m = t.match(/(\d{1,2})[-/](\d{4})/);
+  if (m) return new Date(Number(m[2]), Number(m[1]) - 1, 1);
+  m = t.match(/\b(\d{4})\b/);
+  return m ? new Date(Number(m[1]), 0, 1) : null;
+}
+
+/**
+ * Application forms usually refuse jobs that start in the future (e.g. an internship you've signed for next term).
+ * The usual way to list one is as your current job: started this month, still there. The resume PDF keeps the real dates.
+ */
+export function experiencesForForms(experiences: TailoredResume["experiences"], now = new Date()): TailoredResume["experiences"] {
+  const thisMonth = new Date(now.getFullYear(), now.getMonth(), 1);
+  const label = `${["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"][now.getMonth()]} ${now.getFullYear()}`;
+  return experiences.map((e) => {
+    const start = parseMonthYear(e.startDate);
+    return start && start > thisMonth ? { ...e, startDate: label, endDate: "Present" } : e;
+  });
+}
+
 function jobCountry(location: string): "US" | "Canada" {
   return /canada|\b(ON|BC|QC|AB|MB|SK|NS)\b|toronto|vancouver|montr|waterloo|ottawa/i.test(location) ? "Canada" : "US";
 }
@@ -61,7 +89,7 @@ function fromProfile(f: Field, ctx: FillContext): string | boolean | null {
   const edu = p.education[0];
   const yn = (b: boolean) => (b ? "Yes" : "No");
   const country = jobCountry(ctx.job.location);
-  const latest = ctx.resume.experiences[0];
+  const latest = experiencesForForms(ctx.resume.experiences)[0];
 
   if (f.kind === "file") {
     if (/cover/.test(l)) return f.required || ctx.coverLetterAlways ? (ctx.coverLetterPath ?? null) : null;
@@ -174,7 +202,7 @@ export async function decideAnswers(fields: Field[], ctx: FillContext): Promise<
 ${JSON.stringify(safeProfile)}
 
 CANDIDATE RESUME (for this application):
-${JSON.stringify({ experiences: ctx.resume.experiences.map((e) => ({ title: e.title, org: e.organization, dates: [e.startDate, e.endDate], bullets: e.bullets })), projects: ctx.resume.projects.map((p) => ({ name: p.title, tech: p.technologies, bullets: p.bullets })), skills: ctx.resume.skills, education: ctx.resume.education })}
+${JSON.stringify({ experiences: experiencesForForms(ctx.resume.experiences).map((e) => ({ title: e.title, org: e.organization, dates: [e.startDate, e.endDate], bullets: e.bullets })), projects: ctx.resume.projects.map((p) => ({ name: p.title, tech: p.technologies, bullets: p.bullets })), skills: ctx.resume.skills, education: ctx.resume.education })}
 
 JOB: ${ctx.job.title} at ${ctx.job.company} (${ctx.job.location})
 JOB DESCRIPTION (excerpt):
@@ -188,7 +216,7 @@ Rules:
 - "checkbox" values are true/false. Check acknowledgements, consents, privacy/terms agreements and "I certify the information is accurate" (true). Do not opt into marketing unless required.
 - Factual questions (age 18+, previously employed here, non-compete, etc.): infer from the profile; if the profile doesn't say, give the most typical honest answer for a student/new grad (e.g. not previously employed, no non-compete, over 18).
 - Open-ended questions ("Why do you want to work here?", "Tell us about a project"): write a specific, genuine 2-5 sentence answer in first person using the resume and job description.
-- Dates: use the format the question implies (MM/YYYY if unsure).
+- Dates: use the format the question implies (MM/YYYY if unsure). Never enter a date in the future: a job listed with end date "Present" is the candidate's current job ("I currently work here" = yes).
 - If an optional field truly cannot be answered, use "". Never leave a required field empty.
 ${WRITING_RULES}
 - Set "reusable": true for answers that don't depend on this specific job/company (e.g. "Are you over 18?"), false otherwise.

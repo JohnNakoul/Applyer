@@ -85,7 +85,7 @@ export default function SettingsPage() {
           }
         >
           <div className="flex flex-wrap items-center gap-2 text-sm">
-            <span className="text-lg">{major?.emoji}</span>
+
             <span className="font-medium">{major?.id === "other" ? s.career.customMajor : major?.label}</span>
             <span className="text-muted">·</span>
             {s.career.tracks.map((t) => (

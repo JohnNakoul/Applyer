@@ -1,6 +1,8 @@
+import { createHash } from "node:crypto";
 import { bad, dynamic } from "@/lib/api";
 import { withUser } from "@/lib/auth";
 import { renderBrowser, resetRenderBrowser } from "@/lib/browser";
+import { readFile, saveFile } from "@/lib/db";
 import { withFonts } from "@/lib/resume/fonts";
 import { mainResume } from "@/lib/resume/tailor";
 import { getCustomTemplate } from "@/lib/resume/customTemplate";
@@ -26,6 +28,8 @@ const SAMPLE_PROFILE = { firstName: "Alex", lastName: "Morgan", email: "alex@exa
 /** PNG thumbnail of a template, using your own resume when you have one. */
 export const maxDuration = 60;
 
+const png = (data: Uint8Array) => new Response(new Uint8Array(data), { headers: { "content-type": "image/png", "cache-control": "private, max-age=3600" } });
+
 export const GET = withUser<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
   await dynamic();
   const raw = (await params).id;
@@ -38,12 +42,17 @@ export const GET = withUser<{ params: Promise<{ id: string }> }>(async (req, { p
   const bank = await getBank();
   const mine = bank.items.length > 0;
   const html = renderTemplate({ id, accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#2b59c3", customHtml: custom?.html }, mine ? mainResume(bank, s.tailoring) : SAMPLE, mine ? await getProfile() : SAMPLE_PROFILE);
+  // Drawing a preview takes a browser (seconds); the same template + colour + resume always looks the same, so keep it.
+  const cacheKey = `thumbs/${createHash("sha1").update(JSON.stringify([id, accent, html])).digest("hex").slice(0, 24)}.png`;
+  const cached = await readFile(cacheKey);
+  if (cached) return png(cached.data);
+
   const page = await (await renderBrowser()).newPage({ viewport: { width: 816, height: 1056 } });
   try {
     await page.setContent(withFonts(`<div style="padding:48px 52px">${html}</div>`), { timeout: 30_000 });
-    const png = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: 816, height: 1056 }, timeout: 30_000 });
-    // Thumbnails only change when your resume or template does; let the browser reuse them for a few minutes.
-    return new Response(new Uint8Array(png), { headers: { "content-type": "image/png", "cache-control": "private, max-age=300" } });
+    const image = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: 816, height: 1056 }, timeout: 30_000 });
+    await saveFile(cacheKey, image, "image/png").catch(() => {});
+    return png(image);
   } catch (e) {
     await resetRenderBrowser();
     return bad(`Couldn't draw the preview: ${e instanceof Error ? e.message.slice(0, 150) : e}`, 500);
