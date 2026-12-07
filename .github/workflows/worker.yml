@@ -1,5 +1,5 @@
 # Applyer's background worker: finds jobs, tailors resumes and applies.
-# Runs every 30 minutes from about 8 AM to 9 PM Eastern (UTC hours 12-01 cover both summer and winter time),
+# Runs about every 30 minutes from about 8 AM to 9 PM Eastern (UTC hours 12-01 cover both summer and winter time),
 # and right away when you press "Run now" / approve something on the website. Each user's own interval and
 # hours (Settings → How Applyer applies) decide whether there's anything to do for them on a given run.
 # Free: uses GitHub Actions minutes (2,000/month on private repos, unlimited on public ones).
@@ -10,14 +10,14 @@ on:
     - cron: "7,37 12-23,0-1 * * *"
   workflow_dispatch:
 
-concurrency:
-  group: applyer-worker
-  cancel-in-progress: false
-
 jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    # One worker per shard at a time; a run started meanwhile waits for it.
+    concurrency:
+      group: applyer-worker-${{ matrix.shard }}
+      cancel-in-progress: false
     # With many users, run several workers side by side; each serves the users whose id % shards = shard.
     # Set the repository variable WORKER_SHARDS to e.g. [0,1,2,3] for 4 workers (default: one worker).
     strategy:
@@ -79,3 +79,36 @@ jobs:
           APPLYER_URL: ${{ vars.APPLYER_URL }}
           WORKER_SHARD: ${{ matrix.shard }}
           WORKER_SHARDS_LIST: ${{ vars.WORKER_SHARDS || '[0]' }}
+
+  # GitHub's schedule above is best effort: it can skip runs for hours (it did, Dec 2026). So every run also starts the
+  # next one: 25 minutes after it ends (overnight, at about 7 AM Eastern). If a newer run exists, that one carries on
+  # instead, so there is only ever one chain. "Run now" on the website still starts a run right away.
+  next:
+    needs: run
+    if: ${{ always() }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions:
+      actions: write
+    steps:
+      - name: Start the next run later
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          ME: ${{ github.run_id }}
+          BRANCH: ${{ github.ref_name }}
+        run: |
+          hour=$(date -u +%H)
+          if [ "$hour" -ge 2 ] && [ "$hour" -lt 12 ]; then
+            wait=$(( $(date -u -d "12:05" +%s) - $(date -u +%s) ))
+          else
+            wait=1500
+          fi
+          echo "Next run in $((wait / 60)) minutes."
+          sleep "$wait"
+          newer=$(gh run list --repo "$REPO" --workflow worker.yml --limit 20 --json databaseId,status             --jq "[.[] | select(.databaseId > $ME and .status != \"completed\")] | length")
+          if [ "$newer" -gt 0 ]; then
+            echo "A newer run is going; it starts the next one."
+            exit 0
+          fi
+          gh workflow run worker.yml --repo "$REPO" --ref "$BRANCH"

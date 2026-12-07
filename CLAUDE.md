@@ -53,7 +53,10 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
    - **Sign-ins:** on a password page it asks `/api/extension/login?host=` for the saved sign-in (Profile → Job-site sign-ins, `profile.siteLogins`, else email + `accountPassword`), signs in, or creates the account on Workday. At most 2 tries per host per tab.
    - Dropdown matching mirrors `answers.ts` (`bestOption`, `sameName`), and asks the server's AI (`/api/extension/answers` with `pick`) when no option matches.
 13. **Sign-in options:** email + password, or Google / GitHub / Discord.
-14. **Runs while the user is offline:** a GitHub Actions cron runs every 30 minutes, 8 AM–9 PM Eastern; each user picks their own interval (30 min–6 h) and active hours (default 8 AM–8 PM ET).
+14. **Runs while the user is offline:** GitHub Actions, about every 30 minutes; each user picks their own interval (30 min–6 h) and active hours (default 8 AM–8 PM ET). Three triggers, because GitHub's cron alone skipped runs for 9+ hours (Dec 2026):
+   - the cron in `worker.yml` (best effort);
+   - a **self-chain**: the `next` job sleeps 25 min after each run (overnight, until ~7 AM ET) and dispatches the next run, unless a newer run exists (newest run carries the chain, so there's only one);
+   - a **safety net** in `/api/status`: if no worker heartbeat for 45 min between 8 AM and 9 PM ET, the first page load wakes it (at most every 15 min).
 
 ## 2. Owner's decisions (don't re-ask, don't undo)
 

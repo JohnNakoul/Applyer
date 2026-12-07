@@ -1,6 +1,7 @@
 import { dynamic, json } from "@/lib/api";
 import { withUser } from "@/lib/auth";
-import { all, get, kvGet, sysGet, uid } from "@/lib/db";
+import { all, get, kvGet, sysGet, sysSet, uid } from "@/lib/db";
+import { wakeWorker } from "@/lib/dispatch";
 import { sharedAiExhaustedAt } from "@/lib/llm";
 import { emailConfigured } from "@/lib/notify";
 import { getBank, getProfile, getSettings } from "@/lib/store";
@@ -42,6 +43,17 @@ export const GET = withUser(async () => {
     lastCycleAt: await kvGet<string | null>("lastCycleAt", null),
     pending: num("pending"),
   };
+
+  // Safety net: if no worker has run for 45 minutes during working hours (GitHub skipped its schedule and the chain
+  // broke), anyone opening the site starts one. At most once every 15 minutes.
+  const etHour = Number(new Date().toLocaleString("en-US", { timeZone: "America/New_York", hour: "numeric", hour12: false }));
+  if (hosted && !recent(45 * 60_000) && etHour >= 8 && etHour < 21) {
+    const lastAuto = await sysGet<number>("autoWakeAt", 0);
+    if (Date.now() - lastAuto > 15 * 60_000) {
+      await sysSet("autoWakeAt", Date.now());
+      await wakeWorker().catch(() => {});
+    }
+  }
 
   const exhaustedAt = await sharedAiExhaustedAt();
   const counts = Object.fromEntries((await all<{ status: string; n: number }>("SELECT status, COUNT(*) AS n FROM applications WHERE user_id = ? GROUP BY status", u)).map((r) => [r.status, r.n]));
