@@ -1,35 +1,48 @@
 "use client";
 
-import { ArrowRight, Inbox, Play, Radar, Send, Target } from "lucide-react";
+import { ArrowRight, FlaskConical, Inbox, Play, Radar, Send, Target, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
-import { Button, Card, cx, Loading, Progress, timeAgo } from "@/components/ui";
+import { Button, cx, Loading, Progress, timeAgo } from "@/components/ui";
 
 type Status = {
   worker: { online: boolean; busy: boolean; lastCycleAt: string | null };
   counts: Record<string, number>;
   appliedToday: number;
   appliedWeek: number;
-  avgAts: number | null;
   jobs: { total: number; matched: number };
   needsYou: number;
   streak: number;
   goal: number;
   logs: { level: string; message: string; created_at: string }[];
-  setup: { llm: boolean; resume: boolean; profile: boolean; email: boolean };
+  setup: { llm: boolean; resume: boolean; profile: boolean };
   mode: { autoApply: boolean; dryRun: boolean; schedule: boolean; interval: number };
 };
 
-function Stat({ icon: Icon, label, value, sub }: { icon: typeof Send; label: string; value: React.ReactNode; sub?: string }) {
+function Stat({ icon: Icon, label, value, sub }: { icon: typeof Send; label: string; value: React.ReactNode; sub?: React.ReactNode }) {
   return (
-    <div className="rounded-2xl border border-line bg-surface p-4 md:p-5">
-      <div className="flex items-center gap-2 text-[13px] text-muted">
-        <Icon className="size-4" /> {label}
+    <div className="rounded-2xl border border-line bg-surface px-4 py-3.5">
+      <div className="flex items-center gap-1.5 text-xs text-muted">
+        <Icon className="size-3.5" /> {label}
       </div>
-      <div className="mt-2 text-[28px] font-semibold tabular-nums tracking-tight">{value}</div>
-      {sub && <div className="mt-0.5 truncate text-xs text-muted">{sub}</div>}
+      <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">{value}</div>
+      {sub && <div className="truncate text-xs text-muted">{sub}</div>}
     </div>
+  );
+}
+
+/** A small, tappable notice in the single row under the header. */
+function Notice({ href, icon: Icon, tone, children }: { href: string; icon: typeof Send; tone: "accent" | "violet" | "amber"; children: React.ReactNode }) {
+  const tones = {
+    accent: "bg-accent-soft text-accent-ink",
+    violet: "bg-violet-500/10 text-violet-800 dark:text-violet-200",
+    amber: "bg-amber-500/12 text-amber-800 dark:text-amber-300",
+  };
+  return (
+    <Link href={href} className={cx("inline-flex shrink-0 items-center gap-1.5 rounded-full px-3 py-1.5 text-[13px] font-medium transition-opacity hover:opacity-80", tones[tone])}>
+      <Icon className="size-3.5" /> {children} <ArrowRight className="size-3" />
+    </Link>
   );
 }
 
@@ -51,27 +64,22 @@ export default function Home() {
   };
 
   if (!data) return <Loading />;
-  const c = data.counts;
-  const missing = [
-    !data.setup.llm && { label: "Connect the AI", href: "/settings" },
-    !data.setup.resume && { label: "Add your resume", href: "/resume" },
-    !data.setup.profile && { label: "Finish your profile", href: "/profile" },
-  ].filter(Boolean) as { label: string; href: string }[];
+  const missing = [!data.setup.llm && "AI", !data.setup.resume && "resume", !data.setup.profile && "profile"].filter(Boolean) as string[];
+  const missingHref = !data.setup.resume ? "/resume" : !data.setup.profile ? "/profile" : "/settings";
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 
   return (
-    <>
-      <div className="mb-8 flex flex-wrap items-end justify-between gap-4">
-        <div>
-          <p className="text-sm text-muted">{hello}</p>
-          <h1 className="mt-1 text-[28px] font-semibold tracking-tight md:text-[32px]">
-            {data.appliedToday ? `${data.appliedToday} application${data.appliedToday === 1 ? "" : "s"} sent today` : "Ready when you are"}
+    // Exactly one screen tall: the activity list takes what's left and scrolls on its own.
+    <div className="flex h-[calc(100dvh-12rem)] min-h-[30rem] flex-col gap-4 md:h-[calc(100dvh-5.5rem)] md:gap-5">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-[13px] text-muted">{hello}</p>
+          <h1 className="text-2xl font-semibold tracking-tight md:text-[28px]">
+            {data.appliedToday ? `${data.appliedToday} sent today` : "Ready when you are"}
           </h1>
-          <p className="mt-1.5 text-sm text-muted">
-            {data.worker.online
-              ? `Last run ${timeAgo(data.worker.lastCycleAt)}${data.mode.schedule ? ` · checks every ${data.mode.interval} min` : ""}`
-              : "The background worker is offline. Start Applyer with npm run dev."}
+          <p className="mt-0.5 text-[13px] text-muted">
+            {data.worker.online ? `Last run ${timeAgo(data.worker.lastCycleAt)}${data.mode.schedule ? " · runs on its own" : ""}` : "Background worker offline"}
           </p>
         </div>
         <div className="flex w-full gap-2 sm:w-auto">
@@ -84,64 +92,49 @@ export default function Home() {
         </div>
       </div>
 
-      {missing.length > 0 && (
-        <div className="mb-6 rounded-2xl border border-line bg-surface p-4">
-          <div className="text-sm font-medium">A couple of things before Applyer can run</div>
-          <div className="mt-3 flex flex-wrap gap-2">
-            {missing.map((m) => (
-              <Link key={m.href + m.label} href={m.href}>
-                <Button variant="secondary" size="sm">
-                  {m.label} <ArrowRight className="size-3.5" />
-                </Button>
-              </Link>
-            ))}
-          </div>
+      {(missing.length > 0 || data.mode.dryRun || data.needsYou > 0) && (
+        <div className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+          {missing.length > 0 && (
+            <Notice href={missingHref} icon={Wrench} tone="amber">
+              Finish setup: {missing.join(", ")}
+            </Notice>
+          )}
+          {data.needsYou > 0 && (
+            <Notice href="/actions" icon={Inbox} tone="accent">
+              {data.needsYou} need{data.needsYou === 1 ? "s" : ""} you
+            </Notice>
+          )}
+          {data.mode.dryRun && (
+            <Notice href="/settings" icon={FlaskConical} tone="violet">
+              Practice mode: nothing is submitted
+            </Notice>
+          )}
         </div>
       )}
 
-      {data.mode.dryRun && missing.length === 0 && (
-        <div className="mb-6 flex flex-col gap-3 rounded-2xl bg-violet-500/10 p-4 text-sm text-violet-900 sm:flex-row sm:items-center sm:justify-between dark:text-violet-200">
-          <span>
-            <b>Practice mode is on.</b> Applyer fills real forms and saves screenshots but doesn&apos;t submit. Check a few, then turn it off.
-          </span>
-          <Link href="/settings" className="shrink-0 font-medium underline underline-offset-2">
-            Settings
-          </Link>
-        </div>
-      )}
-
-      {data.needsYou > 0 && (
-        <Link href="/actions" className="mb-6 flex items-center gap-4 rounded-2xl border border-line bg-surface p-4 transition-colors hover:border-line-strong">
-          <span className="flex size-10 shrink-0 items-center justify-center rounded-xl bg-accent-soft text-accent-ink">
-            <Inbox className="size-5" />
-          </span>
-          <span className="min-w-0 flex-1">
-            <span className="block text-sm font-medium">
-              {data.needsYou} application{data.needsYou === 1 ? " needs" : "s need"} you
-            </span>
-            <span className="block truncate text-[13px] text-muted">Approvals, sign-ins, CAPTCHAs, or sites Applyer can&apos;t finish alone</span>
-          </span>
-          <ArrowRight className="size-4 text-muted" />
-        </Link>
-      )}
-
-      <div className="mb-6 grid grid-cols-2 gap-3 md:grid-cols-4">
-        <Stat icon={Send} label="This week" value={data.appliedWeek} sub={`${c.applied ?? 0} all time`} />
-        <Stat icon={Inbox} label="Needs you" value={data.needsYou} sub={`${c.awaiting_review ?? 0} to approve`} />
+      <div className="grid grid-cols-2 gap-3 md:grid-cols-4">
+        <Stat icon={Send} label="This week" value={data.appliedWeek} sub={`${data.counts.applied ?? 0} all time`} />
+        <Stat icon={Inbox} label="Needs you" value={data.needsYou} sub={`${data.counts.awaiting_review ?? 0} to approve`} />
         <Stat icon={Target} label="Matching jobs" value={data.jobs.matched} sub={`${data.jobs.total.toLocaleString()} scanned`} />
-        <div className="rounded-2xl border border-line bg-surface p-4 md:p-5">
-          <div className="text-[13px] text-muted">Today&apos;s goal</div>
-          <div className="mt-2 text-[28px] font-semibold tabular-nums tracking-tight">
+        <div className="rounded-2xl border border-line bg-surface px-4 py-3.5">
+          <div className="text-xs text-muted">Today&apos;s goal</div>
+          <div className="mt-1 text-2xl font-semibold tabular-nums tracking-tight">
             {data.appliedToday}
-            <span className="text-base font-normal text-faint"> / {data.goal}</span>
+            <span className="text-sm font-normal text-faint"> / {data.goal}</span>
           </div>
-          <Progress value={(data.appliedToday / Math.max(1, data.goal)) * 100} className="mt-2" />
-          <div className="mt-2 text-xs text-muted">{data.streak ? `${data.streak}-day streak` : "Apply today to start a streak"}</div>
+          <Progress value={(data.appliedToday / Math.max(1, data.goal)) * 100} className="mt-1.5" />
+          <div className="mt-1 truncate text-xs text-muted">{data.streak ? `${data.streak}-day streak` : "Start a streak today"}</div>
         </div>
       </div>
 
-      <Card title="Activity" padded={false}>
-        <ul className="max-h-[420px] divide-y divide-line overflow-y-auto px-5 pb-2 pt-3">
+      <section className="flex min-h-0 flex-1 flex-col rounded-2xl border border-line bg-surface">
+        <div className="flex items-center justify-between px-5 pb-1 pt-4">
+          <h2 className="text-[15px] font-semibold tracking-tight">Activity</h2>
+          <Link href="/applications" className="text-[13px] text-accent hover:underline">
+            Applications
+          </Link>
+        </div>
+        <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto px-5 pb-2">
           {data.logs.length === 0 && <li className="py-3 text-sm text-muted">Nothing yet. Press Run now to start.</li>}
           {data.logs.map((l, i) => (
             <li key={i} className="flex gap-3 py-2.5 text-[13px]">
@@ -151,7 +144,7 @@ export default function Home() {
             </li>
           ))}
         </ul>
-      </Card>
-    </>
+      </section>
+    </div>
   );
 }

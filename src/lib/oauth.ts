@@ -77,8 +77,16 @@ export const enabledProviders = () =>
 
 export const isProvider = (id: string): id is ProviderId => id in PROVIDERS;
 
-/** The public address of the site (custom domain via APPLYER_URL, else the request's own origin). */
-export const siteOrigin = (req: Request) => (process.env.APPLYER_URL || new URL(req.url).origin).replace(/\/$/, "");
+/**
+ * The one public address sign-in uses, so it always matches what you registered with Google/GitHub/Discord.
+ * Order: APPLYER_URL (custom domain) → Vercel's production domain → the address the request came to.
+ * (Vercel also serves every deployment at its own preview address; those must not be used for sign-in.)
+ */
+export function siteOrigin(req: Request) {
+  if (process.env.APPLYER_URL) return process.env.APPLYER_URL.replace(/\/$/, "");
+  if (process.env.VERCEL_ENV === "production" && process.env.VERCEL_PROJECT_PRODUCTION_URL) return `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`;
+  return new URL(req.url).origin;
+}
 export const callbackUrl = (req: Request, id: ProviderId) => `${siteOrigin(req)}/api/auth/callback/${id}`;
 
 export function authorizeUrl(req: Request, id: ProviderId, state: string) {

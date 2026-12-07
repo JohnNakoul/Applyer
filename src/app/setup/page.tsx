@@ -6,6 +6,7 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confetti, send, toast, useApi } from "@/components/hooks";
 import { Button, Chip, cx, Field, Input, OptionCard, Progress, Select, TagInput, Toggle } from "@/components/ui";
+import { WorkAuthEditor, workCountries } from "@/components/WorkAuthEditor";
 import { CATALOG, companiesForTracks, MAJORS } from "@/lib/catalog";
 import type { Profile, ResumeBank, Settings } from "@/lib/types";
 
@@ -257,14 +258,8 @@ export default function Setup() {
           )}
 
           {stepName === "Work authorization" && (
-            <StepIntro title="Work authorization" subtitle="Forms ask this on almost every application. Applyer answers per job, based on the job's country.">
-              <div className="space-y-5 rounded-2xl border border-line bg-surface p-5">
-                <Toggle checked={profile.workAuth.authorizedUS} onChange={(v) => up((p) => (p.workAuth.authorizedUS = v))} label="I'm authorized to work in the US" />
-                <Toggle checked={profile.workAuth.needsSponsorshipUS} onChange={(v) => up((p) => (p.workAuth.needsSponsorshipUS = v))} label="I'll need visa sponsorship for the US" description="Now or in the future" />
-                <div className="h-px bg-line" />
-                <Toggle checked={profile.workAuth.authorizedCanada} onChange={(v) => up((p) => (p.workAuth.authorizedCanada = v))} label="I'm authorized to work in Canada" />
-                <Toggle checked={profile.workAuth.needsSponsorshipCanada} onChange={(v) => up((p) => (p.workAuth.needsSponsorshipCanada = v))} label="I'll need sponsorship for Canada" />
-              </div>
+            <StepIntro title="Work authorization" subtitle="Almost every form asks this. Set it for each country you picked; Applyer answers based on where each job is.">
+              <WorkAuthEditor value={profile.workAuth} onChange={(w) => up((p) => (p.workAuth = w))} countries={workCountries(countries)} />
               <p className="mt-4 text-[13px] leading-relaxed text-muted">
                 Optional demographic questions (gender, ethnicity, veteran, disability) default to &ldquo;decline to answer&rdquo;. You can change them on your Profile page.
               </p>

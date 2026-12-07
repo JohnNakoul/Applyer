@@ -1,6 +1,6 @@
 import { chatJSON } from "../llm";
 import { WRITING_RULES } from "../writing";
-import type { Profile, TailoredResume } from "../types";
+import type { Profile, TailoredResume, WorkCountry } from "../types";
 import type { Field } from "./scan";
 
 export type Answer = { key: string; label: string; value: string | string[] | boolean; source: "profile" | "bank" | "ai"; reusable?: boolean };
@@ -94,10 +94,23 @@ function fromProfile(f: Field, ctx: FillContext): string | boolean | null {
   }
   if (/salary|compensation|pay expectation/.test(l)) return p.salaryExpectation || null;
   if (/how did you (hear|find|learn)|where did you (hear|find)|referral source|^source$/.test(l)) return p.howDidYouHear;
-  if (/sponsor/.test(l)) return yn(country === "US" ? p.workAuth.needsSponsorshipUS : p.workAuth.needsSponsorshipCanada);
-  if (/authori[sz]ed to work|legally (authorized|eligible|able)|eligib\w+ to work|right to work|work authori[sz]ation/.test(l))
-    return yn(country === "US" ? p.workAuth.authorizedUS : p.workAuth.authorizedCanada);
-  if (/relocat/.test(l)) return yn(p.availability.willingToRelocate);
+  // Work authorization: use the country the question names, otherwise the job's country.
+  const named: WorkCountry | null = /\b(canada|canadian)\b/.test(l) ? "Canada" : /united states|\bu\.s\.|\busa\b|\bamerica/.test(l) ? "US" : null; // not bare "us": "require us to sponsor"
+  const wa = p.workAuth[named ?? country];
+  if (/sponsor/.test(l)) {
+    const future = /future/.test(l);
+    const nowOnly = /\b(now|currently|at this time|today)\b/.test(l) && !future;
+    return yn(nowOnly ? wa.needsSponsorshipNow : future && !/\bnow\b/.test(l) ? wa.needsSponsorshipFuture : wa.needsSponsorshipNow || wa.needsSponsorshipFuture);
+  }
+  if (/authori[sz]ed to work|legally (authorized|eligible|able)|eligib\w+ to work|right to work|work authori[sz]ation|permitted to work/.test(l)) return yn(wa.authorized);
+  if (/security clearance|active clearance/.test(l)) return (named ?? country) === "US" ? wa.clearance || "None" : "No";
+  if (wa.status && /(immigration|visa|citizenship|residency|work permit) status|current status in|which (best )?describes your (status|work authori[sz]ation)/.test(l)) return wa.status;
+  if (wa.status && /^are you an? .*(citizen|permanent resident)|citizen or (a )?permanent resident/.test(l)) {
+    const isCitizen = /citizen/i.test(wa.status) && !/non-?citizen/i.test(wa.status);
+    const isPR = /permanent resident|green card/i.test(wa.status);
+    return yn(/permanent resident/.test(l) && !/citizen/.test(l) ? isPR : /citizen or (a )?permanent resident/.test(l) ? isCitizen || isPR : isCitizen);
+  }
+  if (/relocat/.test(l)) return yn(named || /relocat\w* to/.test(l) ? wa.relocate : p.availability.willingToRelocate);
   if (/(earliest|available to) start|start date|availability date/.test(l)) return p.availability.earliestStart || null;
   if (/hispanic|latin[oa]/.test(l)) return p.eeo.hispanicLatino;
   if (/\bgender\b|\bsex\b/.test(l)) return p.eeo.gender;

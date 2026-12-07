@@ -4,7 +4,8 @@ import { Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
 import { Badge, Button, Card, Field, Input, Loading, PageHeader, Select, Textarea, Toggle } from "@/components/ui";
-import type { Profile } from "@/lib/types";
+import { WorkAuthEditor, workCountries } from "@/components/WorkAuthEditor";
+import type { Profile, Settings } from "@/lib/types";
 
 const DECLINE = "Decline to self-identify";
 const EEO = {
@@ -18,6 +19,7 @@ const opts = (a: string[]) => a.map((v) => ({ value: v, label: v }));
 
 export default function ProfilePage() {
   const { data, setData } = useApi<Profile>("/api/profile");
+  const { data: settings } = useApi<Settings>("/api/settings");
   const [dirty, setDirty] = useState(false);
   const [saving, setSaving] = useState(false);
   if (!data) return <Loading />;
@@ -112,15 +114,6 @@ export default function ProfilePage() {
         </Card>
 
         <div className="grid gap-5 lg:grid-cols-2">
-          <Card title="Work authorization" description="Answered per job, based on the job's country.">
-            <div className="space-y-5">
-              <Toggle checked={p.workAuth.authorizedUS} onChange={(v) => up((x) => (x.workAuth.authorizedUS = v))} label="Authorized to work in the US" />
-              <Toggle checked={p.workAuth.needsSponsorshipUS} onChange={(v) => up((x) => (x.workAuth.needsSponsorshipUS = v))} label="Need US visa sponsorship" description="Now or in the future" />
-              <Toggle checked={p.workAuth.authorizedCanada} onChange={(v) => up((x) => (x.workAuth.authorizedCanada = v))} label="Authorized to work in Canada" />
-              <Toggle checked={p.workAuth.needsSponsorshipCanada} onChange={(v) => up((x) => (x.workAuth.needsSponsorshipCanada = v))} label="Need Canadian sponsorship" />
-              {text("Citizenship", p.workAuth.citizenship, (x, v) => (x.workAuth.citizenship = v))}
-            </div>
-          </Card>
           <Card title="Availability">
             <div className="space-y-5">
               {text("Earliest start date", p.availability.earliestStart, (x, v) => (x.availability.earliestStart = v), { placeholder: "May 2027" })}
@@ -129,7 +122,18 @@ export default function ProfilePage() {
               {text("How did you hear about us (default answer)", p.howDidYouHear, (x, v) => (x.howDidYouHear = v))}
             </div>
           </Card>
+          <Card title="Citizenship">
+            <div className="space-y-3">
+              {text("Countries of citizenship", p.workAuth.citizenship, (x, v) => (x.workAuth.citizenship = v), { placeholder: "e.g. Canada" })}
+              <p className="text-xs leading-relaxed text-muted">Used for questions like &ldquo;What is your citizenship?&rdquo;. Country-specific answers are below.</p>
+            </div>
+          </Card>
+
         </div>
+
+        <Card title="Work authorization" description="Set it for each country you apply in. Applyer answers based on where each job is.">
+          <WorkAuthEditor value={p.workAuth} onChange={(w) => up((x) => (x.workAuth = w))} countries={workCountries(settings?.search.countries)} />
+        </Card>
 
         <Card title="Voluntary self-identification" description="Asked on most US forms. Declining never affects your application.">
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">

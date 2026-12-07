@@ -78,10 +78,8 @@ export const DEFAULT_PROFILE: Profile = {
   links: {},
   education: [],
   workAuth: {
-    authorizedUS: false,
-    authorizedCanada: true,
-    needsSponsorshipUS: true,
-    needsSponsorshipCanada: false,
+    US: { authorized: false, needsSponsorshipNow: true, needsSponsorshipFuture: true, status: "", relocate: true, clearance: "None" },
+    Canada: { authorized: true, needsSponsorshipNow: false, needsSponsorshipFuture: false, status: "", relocate: true },
   },
   eeo: {
     gender: "Decline to self-identify",
@@ -129,7 +127,20 @@ export const saveSettings = async (s: Settings) => {
   if (copy.search.adzuna.managed) copy.search.adzuna = { appId: "", appKey: "" };
   await kvSet("settings", copy);
 };
-export const getProfile = async (): Promise<Profile> => deepMerge(DEFAULT_PROFILE, await kvGet("profile", {}));
+/** Profiles saved before per-country work authorization used flat fields; carry those answers over. */
+function migrateProfile(raw: Record<string, unknown>): Record<string, unknown> {
+  const wa = raw.workAuth as Record<string, unknown> | undefined;
+  if (!wa || "US" in wa || !("authorizedUS" in wa)) return raw;
+  return {
+    ...raw,
+    workAuth: {
+      citizenship: wa.citizenship,
+      US: { authorized: !!wa.authorizedUS, needsSponsorshipNow: !!wa.needsSponsorshipUS, needsSponsorshipFuture: !!wa.needsSponsorshipUS },
+      Canada: { authorized: !!wa.authorizedCanada, needsSponsorshipNow: !!wa.needsSponsorshipCanada, needsSponsorshipFuture: !!wa.needsSponsorshipCanada },
+    },
+  };
+}
+export const getProfile = async (): Promise<Profile> => deepMerge(DEFAULT_PROFILE, migrateProfile(await kvGet("profile", {})));
 export const saveProfile = (p: Profile) => kvSet("profile", p);
 export const getBank = async (): Promise<ResumeBank> => deepMerge(EMPTY_BANK, await kvGet("bank", {}));
 export const saveBank = (b: ResumeBank) => kvSet("bank", b);

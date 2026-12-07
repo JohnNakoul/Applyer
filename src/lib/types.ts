@@ -10,6 +10,18 @@ export type Education = {
   location?: string;
 };
 
+export type WorkCountry = "US" | "Canada";
+export type CountryAuth = {
+  authorized: boolean;
+  needsSponsorshipNow: boolean;
+  needsSponsorshipFuture: boolean;
+  /** e.g. "US citizen", "Permanent resident", "Study permit", "TN" */
+  status: string;
+  relocate: boolean;
+  /** US only: "None", "Secret", "Top Secret"… */
+  clearance?: string;
+};
+
 export type Profile = {
   firstName: string;
   lastName: string;
@@ -20,11 +32,10 @@ export type Profile = {
   address: { street?: string; city: string; region: string; postalCode?: string; country: string };
   links: { linkedin?: string; github?: string; portfolio?: string; other?: string };
   education: Education[];
+  /** Answered per country, based on where each job is. */
   workAuth: {
-    authorizedUS: boolean;
-    authorizedCanada: boolean;
-    needsSponsorshipUS: boolean;
-    needsSponsorshipCanada: boolean;
+    US: CountryAuth;
+    Canada: CountryAuth;
     citizenship?: string;
   };
   eeo: {
