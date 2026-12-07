@@ -120,7 +120,8 @@ export function Shell({ children }: { children: React.ReactNode }) {
             <span className={cx("size-2 rounded-full", data?.worker.online ? (data.worker.busy ? "animate-pulse bg-accent" : "bg-emerald-500") : "bg-faint")} />
             {data?.worker.busy ? "Working…" : data?.worker.online ? "Ready" : "Worker offline"}
           </div>
-          {data && (
+          {data?.worker.busy && <div className="mt-1">Can take 10 to 20 min. Keeps going if you close the page.</div>}
+          {data && !data.worker.busy && (
             <div className="mt-1">
               {data.mode.autoApply ? "Auto-apply on" : "Asks before applying"}
               {data.mode.dryRun && " · practice mode"}

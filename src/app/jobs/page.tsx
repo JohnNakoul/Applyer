@@ -39,6 +39,7 @@ export default function Jobs() {
     const t = setTimeout(() => setDebounced(q), 250);
     return () => clearTimeout(t);
   }, [q]);
+  const { data: status } = useApi<{ worker: { busy: boolean } }>("/api/status", { poll: 10000 });
   const { data, reload } = useApi<{ rows: Job[]; counts: { status: string; n: number }[]; total: number }>(`/api/jobs?status=${tab}&q=${encodeURIComponent(debounced)}`, { poll: 15000 });
   const count = (s: string) => (s === "all" ? data?.total : data?.counts.find((c) => c.status === s)?.n) ?? 0;
 
@@ -84,7 +85,9 @@ export default function Jobs() {
       ) : !data.rows.length ? (
         <Card>
           <Empty icon={<Briefcase className="size-5" />} title={tab === "matched" ? "No matching jobs yet" : "Nothing here"}>
-            Press Find jobs now, or widen your search in Settings.
+            {status?.worker.busy
+              ? "Applyer is searching right now. The first search checks thousands of postings and can take 10 to 20 minutes; jobs appear here when it's done. You can leave this page."
+              : "Press Find jobs now, or widen your search in Settings."}
           </Empty>
         </Card>
       ) : (

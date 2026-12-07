@@ -1,6 +1,6 @@
 "use client";
 
-import { ArrowRight, FlaskConical, Inbox, Play, Radar, Send, Target, Wrench } from "lucide-react";
+import { ArrowRight, FlaskConical, Inbox, Loader2, Play, Radar, Send, Target, Wrench } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
@@ -92,8 +92,13 @@ export default function Home() {
         </div>
       </div>
 
-      {(missing.length > 0 || data.mode.dryRun || data.needsYou > 0) && (
+      {(missing.length > 0 || data.mode.dryRun || data.needsYou > 0 || data.worker.busy) && (
         <div className="-mx-4 flex gap-2 overflow-x-auto px-4 md:mx-0 md:flex-wrap md:px-0">
+          {data.worker.busy && (
+            <span className="inline-flex shrink-0 items-center gap-1.5 rounded-full bg-subtle px-3 py-1.5 text-[13px] font-medium text-muted">
+              <Loader2 className="size-3.5 animate-spin" /> Working. Finding and checking jobs can take 10 to 20 minutes; you can close this page.
+            </span>
+          )}
           {missing.length > 0 && (
             <Notice href={missingHref} icon={Wrench} tone="amber">
               Finish setup: {missing.join(", ")}
