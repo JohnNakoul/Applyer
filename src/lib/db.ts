@@ -10,7 +10,7 @@ import { COMPANY_SEED, type CompanySeed } from "./companySeed";
  * and the worker does the same for each user it processes.
  */
 
-const SCHEMA_VERSION = "5";
+const SCHEMA_VERSION = "6";
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
@@ -96,6 +96,8 @@ CREATE TABLE IF NOT EXISTS applications (
 );
 CREATE INDEX IF NOT EXISTS apps_user_status ON applications(user_id, status);
 CREATE INDEX IF NOT EXISTS apps_job ON applications(job_id);
+-- Answers to the form's open questions, written before you approve (Ask me first) and editable on the review page.
+ALTER TABLE applications ADD COLUMN IF NOT EXISTS prepared_answers TEXT;
 CREATE TABLE IF NOT EXISTS notifications (
   id SERIAL PRIMARY KEY,
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,

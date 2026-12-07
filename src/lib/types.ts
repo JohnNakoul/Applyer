@@ -253,6 +253,8 @@ export type Application = {
   attempts: number;
   /** You approved this application (and its resume) from the review screen. */
   approved: number;
+  /** JSON [{question, answer}]: open questions answered before approval, edited by you on the review page. */
+  prepared_answers?: string | null;
   cover_letter: string | null;
   created_at: string;
   updated_at: string;

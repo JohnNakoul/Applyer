@@ -28,6 +28,7 @@ export const POST = withUser(async (req) => {
       coverLetterPath: app.cover_letter ? "__COVER__" : undefined,
       coverLetterText: app.cover_letter ?? undefined,
       coverLetterAlways: s.apply.coverLetter === "always",
+      prepared: app.prepared_answers ? JSON.parse(app.prepared_answers) : undefined,
     });
     return json({ answers });
   } catch (e) {

@@ -6,6 +6,8 @@
  */
 import { AlertTriangle, ExternalLink } from "lucide-react";
 import Link from "next/link";
+import { useState } from "react";
+import { send } from "./hooks";
 import { Button, Chip, cx, Field, Input, OptionCard, Select, TagInput, Toggle } from "./ui";
 import type { Settings, TailorMode } from "@/lib/types";
 
@@ -174,7 +176,21 @@ export function TailoringSection({ s, up }: Props) {
 }
 
 /** Email notifications. */
-export function NotificationsSection({ s, up, onTestEmail, testing }: Props & { onTestEmail?: () => void; testing?: boolean }) {
+export function NotificationsSection({ s, up }: Props) {
+  const [testing, setTesting] = useState(false);
+  const [result, setResult] = useState<{ ok: boolean; text: string } | null>(null);
+  const testEmail = async () => {
+    setTesting(true);
+    setResult(null);
+    try {
+      const r = await send<{ to: string }>("/api/email", "POST", { to: s.notifications.to });
+      setResult({ ok: true, text: `Sent to ${r.to}. If it isn't in your inbox within a minute, check Spam and click "Not spam".` });
+    } catch (e) {
+      setResult({ ok: false, text: String(e instanceof Error ? e.message : e) });
+    } finally {
+      setTesting(false);
+    }
+  };
   return (
     <>
       <Toggle checked={s.notifications.emailEnabled} onChange={(v) => up((x) => (x.notifications.emailEnabled = v))} label="Send me emails" />
@@ -190,9 +206,16 @@ export function NotificationsSection({ s, up, onTestEmail, testing }: Props & { 
           <Toggle checked={s.notifications.onFailed} onChange={(v) => up((x) => (x.notifications.onFailed = v))} label="Problems" />
           <Toggle checked={s.notifications.onApplied} onChange={(v) => up((x) => (x.notifications.onApplied = v))} label="Every application" />
         </div>
-        <Button variant="secondary" loading={testing} onClick={onTestEmail}>
-          Send a test email
-        </Button>
+        <div>
+          <Button variant="secondary" loading={testing} onClick={testEmail}>
+            Send a test email
+          </Button>
+          {result && (
+            <p className={cx("mt-3 rounded-xl px-3 py-2 text-[13px]", result.ok ? "bg-emerald-500/10 text-emerald-800 dark:text-emerald-300" : "bg-rose-500/10 text-rose-700 dark:text-rose-400")}>
+              {result.ok ? result.text : `Couldn't send: ${result.text}`}
+            </p>
+          )}
+        </div>
       </div>
     </>
   );

@@ -5,6 +5,8 @@
  * so light/dark mode and a future mobile app share one palette.
  */
 @theme inline {
+  /* Loading spinners: Tailwind's default (1 turn per second) feels frantic; this is calmer. */
+  --animate-spin: spin 1.6s linear infinite;
   --font-sans: var(--font-geist-sans);
   --font-mono: var(--font-geist-mono);
 

@@ -20,6 +20,7 @@ type Detail = {
   ats_score: number | null;
   ats_report: AtsReport | null;
   cover_letter: string | null;
+  prepared_answers: { question: string; answer: string }[];
 };
 
 export default function Review() {
@@ -29,6 +30,7 @@ export default function Review() {
   const { data: bank } = useApi<ResumeBank>("/api/resume");
   const [resume, setResume] = useState<TailoredResume | null>(null);
   const [cover, setCover] = useState("");
+  const [qa, setQa] = useState<{ question: string; answer: string }[]>([]);
   const [dirty, setDirty] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [pdfVersion, setPdfVersion] = useState(0);
@@ -40,6 +42,7 @@ export default function Review() {
     const t = setTimeout(() => {
       setResume(data.resume_json);
       setCover(data.cover_letter || "");
+      setQa(data.prepared_answers || []);
       setLoaded(true);
     }, 0);
     return () => clearTimeout(t);
@@ -56,7 +59,7 @@ export default function Review() {
   const saveChanges = async () => {
     setBusy("save");
     try {
-      await send(`/api/applications/${id}`, "POST", { action: "update_review", resume, coverLetter: cover });
+      await send(`/api/applications/${id}`, "POST", { action: "update_review", resume, coverLetter: cover, preparedAnswers: qa });
       setDirty(false);
       setPdfVersion((v) => v + 1);
       await reload();
@@ -70,7 +73,7 @@ export default function Review() {
   const act = async (action: string) => {
     setBusy(action);
     try {
-      if (dirty) await send(`/api/applications/${id}`, "POST", { action: "update_review", resume, coverLetter: cover });
+      if (dirty) await send(`/api/applications/${id}`, "POST", { action: "update_review", resume, coverLetter: cover, preparedAnswers: qa });
       await send(`/api/applications/${id}`, "POST", { action });
       if (action === "approve") confetti();
       toast(action === "approve" ? "Approved. Sending now." : action === "mark_applied" ? "Marked as applied" : "Skipped");
@@ -217,6 +220,23 @@ export default function Review() {
           >
             <Textarea value={cover} onChange={(e) => (setCover(e.target.value), setDirty(true))} className="min-h-64 leading-relaxed" placeholder="No cover letter. One is only uploaded when the form asks for it." />
           </Card>
+          {qa.length > 0 && (
+            <Card title="Your answers to the form's questions" description="Written by the AI from your resume and the job description. Edit anything; these are exactly what gets sent.">
+              <div className="space-y-5">
+                {qa.map((x, i) => (
+                  <div key={i}>
+                    <div className="mb-1.5 text-[13px] font-medium leading-snug">{x.question}</div>
+                    <Textarea
+                      value={x.answer}
+                      onChange={(e) => (setQa(qa.map((y, j) => (j === i ? { ...y, answer: e.target.value } : y))), setDirty(true))}
+                      className="min-h-28 leading-relaxed"
+                      placeholder="Leave empty to let the AI answer while applying."
+                    />
+                  </div>
+                ))}
+              </div>
+            </Card>
+          )}
         </div>
 
         <div className={view === "edit" ? "hidden lg:block" : ""}>

@@ -56,12 +56,6 @@ export default function SettingsPage() {
     }
   };
 
-  const testEmail = () =>
-    run("email", async () => {
-      if (dirty) await save();
-      await send("/api/email", "POST");
-      toast("Test email sent");
-    });
   const prov = providers[s.llm.provider];
   const major = majorById(s.career.major);
 
@@ -171,7 +165,7 @@ export default function SettingsPage() {
         )}
 
         <Card title="Email notifications" description="Get an email when Applyer needs you, with the tailored resume attached.">
-          <NotificationsSection s={s} up={up} onTestEmail={testEmail} testing={busy === "email"} />
+          <NotificationsSection s={s} up={up} />
         </Card>
 
         <Card title="Account" description="Start over wipes everything you entered and takes you back to setup. You keep the same login.">

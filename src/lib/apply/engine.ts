@@ -4,7 +4,8 @@ import { applyContext } from "../browser";
 import { SCREENSHOT_DIR } from "../paths";
 import { detectAts } from "../sources/util";
 import type { Settings } from "../types";
-import { decideAnswers, type Answer, type FillContext } from "./answers";
+import { decideAnswers, isOpenEnded, type Answer, type FillContext } from "./answers";
+import type { Field } from "./scan";
 import { fillField, missingRequired, scanFields } from "./fill";
 import { CAPTCHA_JS, PAGE_TEXT_JS } from "./scan";
 
@@ -177,6 +178,36 @@ export async function applyToJob(
     const screenshot = await shot(page, appId, "stopped");
     if (e instanceof NeedsHuman) return { status: "manual_required", reason: e.message, screenshot, answers };
     return { status: "failed", reason: String(e).split("\n")[0].slice(0, 400), screenshot, answers };
+  } finally {
+    await page.close().catch(() => {});
+  }
+}
+
+/**
+ * Open an application form without touching it and return its open-ended questions, so they can be answered and
+ * shown to you before you approve (Ask me first). Only single-page forms (Greenhouse, Lever, Ashby); others need an
+ * account or several steps, and their questions are answered while applying. Best effort: returns [] on any problem.
+ */
+export async function previewQuestions(url: string, s: Settings, opts: { greenhouseBoard?: string } = {}): Promise<Field[]> {
+  const ats = detectAts(url);
+  if (!["greenhouse", "lever", "ashby"].includes(ats)) return [];
+  const page = await (await applyContext(s.apply.headless)).newPage();
+  try {
+    let target = normalizeApplyUrl(url);
+    const ghJid = new URL(target).searchParams.get("gh_jid");
+    if (ats === "greenhouse" && ghJid && opts.greenhouseBoard && !target.includes("greenhouse.io")) target = `https://job-boards.greenhouse.io/${opts.greenhouseBoard}/jobs/${ghJid}`;
+    await page.goto(target, { waitUntil: "domcontentloaded", timeout: 45000 });
+    await pause(2500);
+    const applyBtn = page.getByRole("button", { name: /^apply( for this job| now)?$/i }).or(page.getByRole("link", { name: /^apply( for this job| now)?$/i }));
+    const formVisible = await page.locator('input[type="file"], input[type="email"], form input[type="text"]').first().isVisible().catch(() => false);
+    if (!formVisible && (await applyBtn.count())) {
+      await applyBtn.first().click().catch(() => {});
+      await page.waitForLoadState("domcontentloaded").catch(() => {});
+      await pause(1500);
+    }
+    return (await scanFields(page)).filter(isOpenEnded);
+  } catch {
+    return [];
   } finally {
     await page.close().catch(() => {});
   }

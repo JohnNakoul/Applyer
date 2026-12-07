@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
-import { applyToJob } from "./apply/engine";
+import { decideAnswers, type PreparedAnswer } from "./apply/answers";
+import { applyToJob, previewQuestions } from "./apply/engine";
 import { renderBrowser } from "./browser";
 import { tailorCoverLetter } from "./coverletter";
 import { all, get, log, readFile, run, saveFile, uid } from "./db";
@@ -212,6 +213,12 @@ const needsSignedInBrowser = (url: string) => {
   return k === "linkedin" || k === "portal";
 };
 
+/** The answers you approved/edited on the review page (read fresh: you may have edited them after this run started). */
+async function freshPrepared(id: number): Promise<PreparedAnswer[] | null> {
+  const r = await get<{ prepared_answers: string | null }>("SELECT prepared_answers FROM applications WHERE id = ? AND user_id = ?", id, uid());
+  return r?.prepared_answers ? (JSON.parse(r.prepared_answers) as PreparedAnswer[]) : null;
+}
+
 export async function processApplication(id: number) {
   const app = await get<Application>("SELECT * FROM applications WHERE id = ? AND user_id = ?", id, uid());
   if (!app) return;
@@ -262,8 +269,21 @@ export async function processApplication(id: number) {
       if (clText) await set({ cover_letter: clText });
     }
 
+    const company = app.company_id ? await get<Company>("SELECT * FROM companies WHERE id = ? AND user_id = ?", app.company_id, uid()) : undefined;
+    const greenhouseBoard = company?.ats === "greenhouse" ? company.board ?? undefined : undefined;
+    const jobInfo = { title: job.title, company: job.company_name, location: job.location || "", description: job.description || "" };
+
     // Auto-apply off: stop here and ask for approval ("about to apply with this resume").
     if (!s.apply.autoApply && !app.approved) {
+      // Answer the form's open questions now, so you can read and edit them on the review page before anything is sent.
+      if (!app.prepared_answers) {
+        const questions = await previewQuestions(app.url, s, { greenhouseBoard }).catch(() => []);
+        if (questions.length) {
+          const drafted = await decideAnswers(questions, { profile, resume: built.resume, job: jobInfo, resumePath: built.pdf, coverLetterText: clText ?? undefined }).catch(() => []);
+          const prepared = questions.map((q) => ({ question: q.label, answer: String(drafted.find((d) => d.key === q.key)?.value ?? "") }));
+          await set({ prepared_answers: JSON.stringify(prepared) });
+        }
+      }
       await set({ status: "awaiting_review", error: null });
       const score = built.report ? ` (ATS score ${built.report.score})` : "";
       await notify(
@@ -288,7 +308,6 @@ export async function processApplication(id: number) {
     }
 
     const clPdf = clText ? await coverLetterPdf(clText, outBase).catch(() => null) : null;
-    const company = app.company_id ? await get<Company>("SELECT * FROM companies WHERE id = ? AND user_id = ?", app.company_id, uid()) : undefined;
 
     const result = await applyToJob(
       app.url,
@@ -300,10 +319,11 @@ export async function processApplication(id: number) {
         coverLetterPath: clPdf ?? undefined,
         coverLetterText: clText ?? undefined,
         coverLetterAlways: s.apply.coverLetter === "always",
+        prepared: (await freshPrepared(id)) ?? undefined,
       },
       s,
       id,
-      { greenhouseBoard: company?.ats === "greenhouse" ? company.board ?? undefined : undefined },
+      { greenhouseBoard },
     );
 
     await rememberAnswers(result.answers);

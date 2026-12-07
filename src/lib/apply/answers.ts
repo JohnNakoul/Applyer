@@ -3,7 +3,8 @@ import { WRITING_RULES } from "../writing";
 import type { Profile, TailoredResume, WorkCountry } from "../types";
 import type { Field } from "./scan";
 
-export type Answer = { key: string; label: string; value: string | string[] | boolean; source: "profile" | "bank" | "ai"; reusable?: boolean };
+export type Answer = { key: string; label: string; value: string | string[] | boolean; source: "profile" | "bank" | "ai" | "approved"; reusable?: boolean };
+export type PreparedAnswer = { question: string; answer: string };
 
 export type FillContext = {
   profile: Profile;
@@ -14,7 +15,17 @@ export type FillContext = {
   coverLetterText?: string;
   /** Upload the cover letter even when the field is optional. */
   coverLetterAlways?: boolean;
+  /** Answers you approved on the review page; they win over everything else for the same question. */
+  prepared?: PreparedAnswer[];
 };
+
+/** Open-ended questions ("Why do you want to work here?") that are worth showing you before applying. */
+export function isOpenEnded(f: Field): boolean {
+  if (f.kind === "file" || f.options?.length) return false;
+  const l = f.label.toLowerCase();
+  if (/cover letter|^(additional|other) information$|linkedin|website|portfolio|github|address/.test(l)) return false;
+  return f.kind === "textarea" || (f.kind === "text" && l.length > 50 && /\bwhy\b|describe|tell us|explain|what (excites|interests|motivates)|share|how would you/.test(l));
+}
 
 const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 const DECLINE = /decline|prefer not|don'?t wish|do not wish|not to (answer|say|disclose)|choose not|not wish to/i;
@@ -176,7 +187,13 @@ function choiceOk(f: Field, v: string | boolean): boolean {
 export async function decideAnswers(fields: Field[], ctx: FillContext): Promise<Answer[]> {
   const answers: Answer[] = [];
   const pending: Field[] = [];
+  const approved = new Map((ctx.prepared || []).filter((p) => p.answer.trim()).map((p) => [norm(p.question), p.answer]));
   for (const f of fields) {
+    const mine = f.kind === "text" || f.kind === "textarea" ? approved.get(norm(f.label)) : undefined;
+    if (mine) {
+      answers.push({ key: f.key, label: f.label, value: mine, source: "approved" });
+      continue;
+    }
     const v = fromProfile(f, ctx);
     if (v !== null && v !== "" && choiceOk(f, v)) {
       answers.push({ key: f.key, label: f.label, value: v, source: "profile" });

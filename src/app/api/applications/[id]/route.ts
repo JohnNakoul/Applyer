@@ -27,12 +27,13 @@ export const GET = withUser<Ctx>(async (_req, { params }) => {
     resume_json: a.resume_json ? JSON.parse(a.resume_json) : null,
     ats_report: a.ats_report ? JSON.parse(a.ats_report) : null,
     answers: a.answers ? JSON.parse(a.answers) : [],
+    prepared_answers: a.prepared_answers ? JSON.parse(a.prepared_answers) : [],
   });
 });
 
 type Action =
   | { action: "approve" | "decline" | "retry" | "mark_applied" | "delete" | "regenerate_cover" }
-  | { action: "update_review"; resume?: TailoredResume; coverLetter?: string };
+  | { action: "update_review"; resume?: TailoredResume; coverLetter?: string; preparedAnswers?: { question: string; answer: string }[] };
 
 export const POST = withUser<Ctx>(async (req, { params }) => {
   const id = Number((await params).id);
@@ -78,6 +79,12 @@ export const POST = withUser<Ctx>(async (req, { params }) => {
     }
     case "update_review": {
       if (b.coverLetter !== undefined) await run("UPDATE applications SET cover_letter = ?, updated_at = now() WHERE id = ?", b.coverLetter, id);
+      if (b.preparedAnswers)
+        await run(
+          "UPDATE applications SET prepared_answers = ?, updated_at = now() WHERE id = ?",
+          JSON.stringify(b.preparedAnswers.map((p) => ({ question: String(p.question).slice(0, 1000), answer: String(p.answer).slice(0, 5000) }))),
+          id,
+        );
       if (b.resume) {
         // Re-render your edited resume and re-score it against the same job keywords (no AI call needed).
         const s = await getSettings();

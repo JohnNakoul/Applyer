@@ -408,8 +408,14 @@ export default function Setup() {
               <ArrowLeft className="size-4" /> Back
             </Button>
             <div className="flex items-center gap-2">
+              {stepName === "Your own AI" && settings.llm.managed && (
+                <Button variant="secondary" size="lg" onClick={next} disabled={busy}>
+                  <span className="sm:hidden">Skip</span>
+                  <span className="hidden sm:inline">Skip, use the free shared AI</span>
+                </Button>
+              )}
               <Button size="lg" onClick={next} loading={busy} disabled={!canContinue}>
-                {step === 0 ? "Let's start" : STEPS[step + 1] === "All set" ? "Finish setup" : "Continue"} {!busy && <ArrowRight className="size-4" />}
+                {step === 0 ? "Let's start" : stepName === "Your own AI" && settings.llm.managed ? "Finish" : STEPS[step + 1] === "All set" ? "Finish setup" : "Continue"} {!busy && <ArrowRight className="size-4" />}
               </Button>
             </div>
           </div>

@@ -51,9 +51,21 @@ export function Shell({ children }: { children: React.ReactNode }) {
   const inSetup = path.startsWith("/setup") || path.startsWith("/login");
 
   // First launch: walk through setup before anything else.
+  // The status above may be from before you finished setup (it refreshes every few seconds), so check again
+  // right before sending you back; otherwise finishing setup could bounce you to step 1.
   useEffect(() => {
-    if (data && !data.setup.setupDone && !inSetup && !path.startsWith("/resume/build")) router.replace("/setup");
-  }, [data, inSetup, router]);
+    if (!data || data.setup.setupDone || inSetup || path.startsWith("/resume/build")) return;
+    let cancelled = false;
+    fetch("/api/status", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((fresh: Status) => {
+        if (!cancelled && fresh?.setup && !fresh.setup.setupDone) router.replace("/setup");
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [data, inSetup, path, router]);
 
   // Close the mobile menu after navigating.
   const [lastPath, setLastPath] = useState(path);
