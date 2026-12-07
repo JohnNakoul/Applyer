@@ -154,7 +154,7 @@ export function AiKeyCard({ settings, onChange, compact }: { settings: Settings;
             >
               <div className="text-sm font-semibold">{providers[p].label}</div>
               <div className={cx("mt-0.5 text-xs", providers[p].free ? "text-emerald-700 dark:text-emerald-400" : "text-muted")}>
-                {p === "gemini" ? "Free · recommended" : `${providers[p].costPer100} / 100 applications`}
+                {p === "gemini" ? "Free · recommended" : providers[p].free ? providers[p].costPer100 : `${providers[p].costPer100} / 100 applications`}
               </div>
             </button>
           ))}
@@ -170,8 +170,11 @@ export function AiKeyCard({ settings, onChange, compact }: { settings: Settings;
 
       {info && (
         <p className="text-[13px] text-muted">
-          Estimated cost: <b className="text-ink">{chosenModel?.costPer100 ?? info.costPer100}</b> per 100 applications
-          {info.free ? "" : ", billed by the provider (prices change; check their pricing page)"}.
+          {info.free ? (
+            <>Cost: <b className="text-ink">{info.costPer100}</b>.</>
+          ) : (
+            <>Estimated cost: <b className="text-ink">{chosenModel?.costPer100 ?? info.costPer100}</b> per 100 applications, billed by the provider (prices change; check their pricing page).</>
+          )}
         </p>
       )}
 
