@@ -39,7 +39,6 @@ export function ApplySection({ s, up }: Props) {
       </div>
       <div className="mt-6 grid gap-4 sm:grid-cols-3">
         <Field label="Max applications per day"><Input type="number" min={1} value={s.apply.maxPerDay} onChange={(e) => up((x) => (x.apply.maxPerDay = num(e.target.value, 1)))} /></Field>
-        <Field label="Pause between applications (sec)"><Input type="number" min={0} value={s.apply.delaySeconds} onChange={(e) => up((x) => (x.apply.delaySeconds = num(e.target.value)))} /></Field>
         <Field label="Check for new jobs every">
           <Select
             value={String(s.schedule.intervalMinutes)}

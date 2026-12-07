@@ -1,6 +1,6 @@
 "use client";
 
-import { Briefcase, Building2, FileText, Home, Inbox, ListChecks, LogOut, Menu, Puzzle, Settings, Sparkles, UserRound, X } from "lucide-react";
+import { Briefcase, Building2, FileText, Home, Inbox, ListChecks, Loader2, LogOut, Menu, Puzzle, Settings, Sparkles, UserRound, X } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import type React from "react";
@@ -53,19 +53,26 @@ export function Shell({ children }: { children: React.ReactNode }) {
   // First launch: walk through setup before anything else.
   // The status above may be from before you finished setup (it refreshes every few seconds), so check again
   // right before sending you back; otherwise finishing setup could bounce you to step 1.
+  const [confirmedDone, setConfirmedDone] = useState(false);
+  const setupDone = !!data?.setup.setupDone || confirmedDone;
+  // Until we know setup is finished, show a loader instead of the page, so a new account never sees the home
+  // screen flash before setup opens.
+  const holdForSetup = !inSetup && !path.startsWith("/resume/build") && !setupDone;
   useEffect(() => {
-    if (!data || data.setup.setupDone || inSetup || path.startsWith("/resume/build")) return;
+    if (!data || setupDone || inSetup || path.startsWith("/resume/build")) return;
     let cancelled = false;
     fetch("/api/status", { cache: "no-store" })
       .then((r) => r.json())
       .then((fresh: Status) => {
-        if (!cancelled && fresh?.setup && !fresh.setup.setupDone) router.replace("/setup");
+        if (cancelled || !fresh?.setup) return;
+        if (fresh.setup.setupDone) setConfirmedDone(true);
+        else router.replace("/setup");
       })
-      .catch(() => {});
+      .catch(() => setConfirmedDone(true));
     return () => {
       cancelled = true;
     };
-  }, [data, inSetup, path, router]);
+  }, [data, setupDone, inSetup, path, router]);
 
   // Close the mobile menu after navigating.
   const [lastPath, setLastPath] = useState(path);
@@ -90,6 +97,12 @@ export function Shell({ children }: { children: React.ReactNode }) {
         {children}
         {toastStack}
       </>
+    );
+  if (holdForSetup)
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-bg">
+        <Loader2 className="size-5 animate-spin text-muted" aria-label="Loading" />
+      </div>
     );
 
   const needs = data?.needsYou ?? 0;

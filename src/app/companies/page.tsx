@@ -4,7 +4,7 @@ import { AlertTriangle, Plus, Search, Trash2, Zap } from "lucide-react";
 import { useMemo, useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
 import { Badge, Button, Card, Chip, cx, Field, Input, Loading, PageHeader, Sheet, Toggle } from "@/components/ui";
-import { majorById } from "@/lib/catalog";
+import { careerMajor } from "@/lib/catalog";
 import type { Settings } from "@/lib/types";
 
 type Company = {
@@ -31,7 +31,7 @@ export default function Companies() {
   const [editing, setEditing] = useState<Company | null>(null);
   const [adding, setAdding] = useState(false);
   const [form, setForm] = useState({ name: "", url: "" });
-  const major = settings ? majorById(settings.career.major) : undefined;
+  const major = settings ? careerMajor(settings.career) : undefined;
 
   const rows = useMemo(() => (data || []).filter((c) => (show === "all" || c.enabled) && c.name.toLowerCase().includes(q.toLowerCase())), [data, q, show]);
   const selected = (data || []).filter((c) => c.enabled).length;

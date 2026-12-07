@@ -7,7 +7,7 @@ import { send, toast, useApi } from "@/components/hooks";
 import { Button, Card, Field, Input, Loading, PageHeader, Select } from "@/components/ui";
 import { AiKeyCard } from "@/components/AiKey";
 import { ApplySection, NotificationsSection, SearchSection, SourcesSection, TailoringSection } from "@/components/SettingsSections";
-import { majorById } from "@/lib/catalog";
+import { careerMajor } from "@/lib/catalog";
 import type { LlmProvider, Settings } from "@/lib/types";
 
 type Providers = Record<LlmProvider, { label: string; baseURL: string; defaultModel: string; keyUrl?: string; free?: boolean }>;
@@ -57,7 +57,7 @@ export default function SettingsPage() {
   };
 
   const prov = providers[s.llm.provider];
-  const major = majorById(s.career.major);
+  const major = careerMajor(s.career);
 
   return (
     <>
@@ -80,7 +80,7 @@ export default function SettingsPage() {
         >
           <div className="flex flex-wrap items-center gap-2 text-sm">
 
-            <span className="font-medium">{major?.id === "other" ? s.career.customMajor : major?.label}</span>
+            <span className="font-medium">{major.label.replace("Something else", s.career.customMajor || "Something else")}</span>
             <span className="text-muted">·</span>
             {s.career.tracks.map((t) => (
               <span key={t} className="rounded-full bg-subtle px-2.5 py-0.5 text-xs">{major?.tracks.find((x) => x.id === t)?.label ?? t}</span>

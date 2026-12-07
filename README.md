@@ -40,7 +40,7 @@ Applyer doesn't solve CAPTCHAs. When a site needs a human, it stops and asks you
 | Website and API | Vercel (Hobby) | Free |
 | Database (also stores resumes) | Neon | Free (0.5 GB) |
 | Background worker (every 30 min, 8 AM–9 PM Eastern) | GitHub Actions | Free and unlimited on public repos |
-| AI | A shared pool of free providers (Gemini, Groq, Cerebras, OpenRouter); users can add their own key for any provider, including Claude and OpenAI | Free |
+| AI | Each user connects their own key in setup: Google Gemini (free, recommended), Claude, OpenAI, DeepSeek, Groq or OpenRouter | Free |
 | Sign-in sites | The Chrome extension, in the user's own browser | Free |
 
 ## Self-hosting (free, about 20 minutes)
@@ -57,10 +57,10 @@ You need accounts on GitHub, [Vercel](https://vercel.com), [Neon](https://neon.t
 |---|---|
 | `DATABASE_URL` | from step 2 |
 | `AUTH_SECRET` | any long random string |
-| `GEMINI_API_KEY`, `GROQ_API_KEY`, `CEREBRAS_API_KEY`, `OPENROUTER_API_KEY` | the **shared AI pool** (each optional, more = more capacity): one free account at [Gemini](https://aistudio.google.com/apikey), [Groq](https://console.groq.com/keys), [Cerebras](https://cloud.cerebras.ai) and [OpenRouter](https://openrouter.ai/keys). When one is rate-limited the next takes over. |
+| `SHARED_AI` + `GEMINI_API_KEY` / `GROQ_API_KEY` / … | *optional:* set `SHARED_AI=on` to offer a shared AI pool to users who haven't connected their own key. By default every user brings their own. |
 
 **4. Worker (GitHub Actions).** In your fork, go to **Settings → Secrets and variables → Actions**:
-- On the **Secrets** tab, add `DATABASE_URL` and the same AI pool keys.
+- On the **Secrets** tab, add `DATABASE_URL` (and the AI pool keys if you turned the shared AI on).
 - On the **Variables** tab, add `APPLYER_URL` = your site's address.
 
 Then open the **Actions** tab and run the *worker* workflow once.
@@ -74,7 +74,7 @@ Then open the **Actions** tab and run the *worker* workflow once.
 
 ### Many users
 
-- **AI quota:** the shared pool rotates between free providers. If it's ever used up, users are asked to add their own key (Gemini is free; Claude, OpenAI, DeepSeek, Groq and OpenRouter also work, with an estimated cost per 100 applications shown).
+- **AI quota:** every user has their own key, so nobody shares a limit. Setup shows step-by-step instructions and an estimated cost per 100 applications for each provider (Gemini is free).
 - **Job boards are fetched once per run** and shared across users.
 - **Parallel workers:** for more parallelism, set the Actions variable `WORKER_SHARDS` to e.g. `[0,1,2,3]` to run 4 workers side by side. Each one serves a quarter of the users.
 - **Database size:** old data is cleaned up automatically (see below).

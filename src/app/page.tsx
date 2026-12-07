@@ -66,7 +66,7 @@ export default function Home() {
 
   if (!data) return <Loading />;
   const missing = [!data.setup.llm && "AI", !data.setup.resume && "resume", !data.setup.profile && "profile"].filter(Boolean) as string[];
-  const missingHref = !data.setup.resume ? "/resume" : !data.setup.profile ? "/profile" : "/settings";
+  const missingHref = !data.setup.llm ? "/settings#ai" : !data.setup.resume ? "/resume" : !data.setup.profile ? "/profile" : "/settings";
   const hour = new Date().getHours();
   const hello = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
 

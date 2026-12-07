@@ -10,7 +10,7 @@ import { AiKeyCard } from "@/components/AiKey";
 import { EducationEditor, ExperienceEditor } from "@/components/ProfileEditors";
 import { ApplySection, NotificationsSection, SearchSection, SourcesSection, TailoringSection } from "@/components/SettingsSections";
 import { WorkAuthEditor, workCountries } from "@/components/WorkAuthEditor";
-import { CATALOG, companiesForTracks, MAJORS } from "@/lib/catalog";
+import { CATALOG, careerMajors, companiesForTracks, MAJORS, mergeMajors } from "@/lib/catalog";
 import type { ResumeContact } from "@/lib/resume/import";
 import type { Profile, ResumeBank, ResumeItem, Settings } from "@/lib/types";
 
@@ -18,9 +18,10 @@ type ResumeChoice = "upload" | "build" | "later";
 
 // The resume comes early so it can fill in the steps after it (contact, studies, experience).
 // Order: you (resume → details → studies → experience → work authorization), then what you want (roles → companies → sources),
-// then how Applyer works for you (tailoring → applying → notifications), and finally an optional own AI key.
+// then how Applyer works for you (tailoring → applying → notifications). The AI key comes first: reading the resume needs it.
 const ALL_STEPS = [
   "Welcome",
+  "Your AI",
   "Your resume",
   "About you",
   "Your field",
@@ -34,7 +35,6 @@ const ALL_STEPS = [
   "Resume tailoring",
   "How to apply",
   "Notifications",
-  "Your own AI",
   "All set",
 ] as const;
 /** Settings the setup page doesn't own: other components save these themselves, so never send stale copies. */
@@ -57,7 +57,7 @@ export default function Setup() {
   const [step, setStep] = useState(0);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
-  const [majorId, setMajorId] = useState("cs");
+  const [majorIds, setMajorIds] = useState<string[]>(["cs"]);
   const [customMajor, setCustomMajor] = useState("");
   const [tracks, setTracks] = useState<string[]>(["big_tech"]);
   const [companies, setCompanies] = useState<string[] | null>(null);
@@ -75,7 +75,7 @@ export default function Setup() {
       setBank(bankData);
       setSettings(settingsData);
       if (settingsData.career.onboarded) {
-        setMajorId(settingsData.career.major);
+        setMajorIds(careerMajors(settingsData.career));
         setCustomMajor(settingsData.career.customMajor || "");
         setTracks(settingsData.career.tracks);
       }
@@ -84,7 +84,7 @@ export default function Setup() {
     return () => clearTimeout(t);
   }, [profileData, settingsData, bankData, loaded]);
 
-  const major = MAJORS.find((m) => m.id === majorId)!;
+  const major = mergeMajors(majorIds);
   // Email notifications only exist when the site has an email account set up.
   const STEPS = ALL_STEPS.filter((n) => !(n === "Notifications" && status && !status.setup.emailAvailable));
   const trackCompanies = useMemo(() => companiesForTracks(major, tracks.includes("everything") ? major.tracks.map((t) => t.id) : tracks), [major, tracks]);
@@ -140,13 +140,15 @@ export default function Setup() {
       case "About you":
         return !!(profile.firstName.trim() && profile.lastName.trim() && /@/.test(profile.email) && profile.phone.trim());
       case "Your field":
-        return majorId !== "other" || customMajor.trim().length > 1;
+        return majorIds.length > 0 && (!majorIds.includes("other") || customMajor.trim().length > 1);
       case "Your degrees":
         return profile.education.some((e) => e.school.trim());
       case "What you're looking for":
         return settings.search.jobTypes.length > 0 && settings.search.countries.length > 0 && settings.search.roleKeywords.length > 0;
       case "Where to apply":
         return tracks.length > 0;
+      case "Your AI":
+        return aiOk;
       case "Notifications":
         return !settings.notifications.emailEnabled || !settings.notifications.to || /@/.test(settings.notifications.to);
       case "Your resume":
@@ -170,14 +172,14 @@ export default function Setup() {
       if (name === "What you're looking for") await saveSettings();
       if (name === "Your companies") {
         const sr = settings.search;
-        await send("/api/career", "POST", { major: majorId, customMajor, tracks, jobTypes: sr.jobTypes, roleKeywords: sr.roleKeywords, excludeKeywords: sr.excludeKeywords, countries: sr.countries, companies: chosenCompanies });
+        await send("/api/career", "POST", { major: majorIds[0], majors: majorIds, customMajor, tracks, jobTypes: sr.jobTypes, roleKeywords: sr.roleKeywords, excludeKeywords: sr.excludeKeywords, countries: sr.countries, companies: chosenCompanies });
         // The server picks sensible job sources for your field; load them for the next step.
         setSettings((await (await fetch("/api/settings", { cache: "no-store" })).json()) as Settings);
       }
       if (name === "Where to look" || name === "Resume tailoring" || name === "How to apply") await saveSettings();
       // The last step before "All set" finishes setup.
       if (STEPS[step + 1] === "All set") {
-        await saveSettings({ setupDone: true, career: { ...settings.career, onboarded: true, major: majorId, customMajor, tracks } });
+        await saveSettings({ setupDone: true, career: { ...settings.career, onboarded: true, major: majorIds[0], majors: majorIds, customMajor, tracks } });
         confetti();
       }
       setStep((s) => s + 1);
@@ -235,23 +237,27 @@ export default function Setup() {
           )}
 
           {stepName === "Your field" && (
-            <StepIntro title="What's your field?" subtitle="This picks the roles, keywords and companies that fit you. You can change it any time.">
+            <StepIntro title="What's your field?" subtitle="Pick one or more (for example Cybersecurity and IT). This picks the roles, keywords and companies that fit you. You can change it any time.">
               <div className="grid gap-2.5 sm:grid-cols-2">
                 {MAJORS.map((m) => (
                   <OptionCard
                     key={m.id}
-                    on={majorId === m.id}
+                    on={majorIds.includes(m.id)}
                     title={m.label}
                     onClick={() => {
-                      setMajorId(m.id);
-                      upS((x) => ((x.search.roleKeywords = m.roleKeywords), (x.search.excludeKeywords = m.excludeKeywords)));
-                      setTracks([m.tracks[0].id]);
+                      const next = majorIds.includes(m.id) ? majorIds.filter((x) => x !== m.id) : [...majorIds, m.id];
+                      setMajorIds(next);
+                      if (!next.length) return;
+                      const merged = mergeMajors(next);
+                      upS((x) => ((x.search.roleKeywords = merged.roleKeywords), (x.search.excludeKeywords = merged.excludeKeywords)));
+                      setTracks([merged.tracks[0].id]);
                       setCompanies(null);
                     }}
                   />
                 ))}
               </div>
-              {majorId === "other" && (
+              {majorIds.length > 1 && <p className="mt-4 text-[13px] text-muted">Selected: {majorIds.map((id) => MAJORS.find((m) => m.id === id)?.label).join(", ")}</p>}
+              {majorIds.includes("other") && (
                 <Field label="Your major" className="mt-4">
                   <Input value={customMajor} onChange={(e) => setCustomMajor(e.target.value)} placeholder="e.g. Architecture, Psychology, Nursing" />
                 </Field>
@@ -300,14 +306,9 @@ export default function Setup() {
 
           {stepName === "Your companies" && <CompanyStep companies={chosenCompanies} setCompanies={setCompanies} everything={tracks.includes("everything")} />}
 
-          {stepName === "Your own AI" && (
-            <StepIntro title="Optional: use your own AI" subtitle="Skip this if you like. Click Finish setup to use Applyer's free shared AI.">
+          {stepName === "Your AI" && (
+            <StepIntro title="Connect your AI" subtitle="Your own key, so you never wait on anyone else. Google Gemini is free and takes about a minute.">
               <AiKeyCard settings={settings} onChange={(n) => setSettings({ ...settings, llm: n.llm })} />
-              {!aiOk && (
-                <p className="mt-4 rounded-2xl bg-amber-500/10 p-4 text-[13px] text-amber-800 dark:text-amber-300">
-                  Without a key, Applyer can find jobs but can&apos;t tailor resumes or answer questions. You can add one later in Settings.
-                </p>
-              )}
             </StepIntro>
           )}
 
@@ -408,14 +409,14 @@ export default function Setup() {
               <ArrowLeft className="size-4" /> Back
             </Button>
             <div className="flex items-center gap-2">
-              {stepName === "Your own AI" && settings.llm.managed && (
+              {stepName === "Your AI" && settings.llm.managed && (
                 <Button variant="secondary" size="lg" onClick={next} disabled={busy}>
                   <span className="sm:hidden">Skip</span>
                   <span className="hidden sm:inline">Skip, use the free shared AI</span>
                 </Button>
               )}
               <Button size="lg" onClick={next} loading={busy} disabled={!canContinue}>
-                {step === 0 ? "Let's start" : stepName === "Your own AI" && settings.llm.managed ? "Finish" : STEPS[step + 1] === "All set" ? "Finish setup" : "Continue"} {!busy && <ArrowRight className="size-4" />}
+                {step === 0 ? "Let's start" : stepName === "Your AI" && settings.llm.managed ? "Continue" : STEPS[step + 1] === "All set" ? "Finish setup" : "Continue"} {!busy && <ArrowRight className="size-4" />}
               </Button>
             </div>
           </div>

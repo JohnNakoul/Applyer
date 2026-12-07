@@ -563,6 +563,36 @@ export const MAJORS: Major[] = [
 
 export const majorById = (id: string) => MAJORS.find((m) => m.id === id);
 
+/**
+ * Several fields at once (e.g. Cybersecurity + IT) behave like one combined field: all their role keywords,
+ * only the excluded words they all share (so Product Management still allows "manager"), and their career tracks
+ * merged (a track that several fields have, like Big Tech, gets the companies of all of them).
+ */
+export function mergeMajors(ids: string[]): Major {
+  const list = ids.map(majorById).filter((m): m is Major => !!m);
+  if (!list.length) return MAJORS[0];
+  if (list.length === 1) return list[0];
+  const tracks = new Map<string, Track>();
+  for (const m of list)
+    for (const t of m.tracks) {
+      const cur = tracks.get(t.id);
+      tracks.set(t.id, cur ? { ...cur, companies: [...new Set([...cur.companies, ...t.companies])] } : { ...t });
+    }
+  const everything = tracks.get("everything");
+  tracks.delete("everything");
+  return {
+    id: list[0].id,
+    label: list.map((m) => m.label).join(" + "),
+    roleKeywords: [...new Set(list.flatMap((m) => m.roleKeywords))],
+    excludeKeywords: list[0].excludeKeywords.filter((k) => list.every((m) => m.excludeKeywords.includes(k))),
+    tracks: [...tracks.values(), ...(everything ? [{ ...everything, description: "Any company with a role matching your keywords" }] : [])],
+  };
+}
+
+/** The selected fields of a user (older accounts only have one). */
+export const careerMajors = (career: { major: string; majors?: string[] }) => (career.majors?.length ? career.majors : [career.major]);
+export const careerMajor = (career: { major: string; majors?: string[] }) => mergeMajors(careerMajors(career));
+
 /** Companies for a set of tracks (deduped, in catalog order). */
 export function companiesForTracks(major: Major, trackIds: string[]): string[] {
   const names = new Set<string>();

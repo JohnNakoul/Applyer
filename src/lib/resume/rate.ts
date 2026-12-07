@@ -1,5 +1,5 @@
 import { chatJSON } from "../llm";
-import { majorById } from "../catalog";
+import { careerMajor, careerMajors } from "../catalog";
 import type { Profile, ResumeBank, Settings, SkillGroup } from "../types";
 import { findBanned, WEAK_OPENERS, WRITING_RULES } from "../writing";
 import { mainResume } from "./tailor";
@@ -37,7 +37,7 @@ function ruleChecks(bank: ResumeBank, profile: Profile, s: Settings): RateIssue[
   const add = (x: Omit<RateIssue, "id">) => issues.push({ id: `rule-${n++}`, ...x });
 
   if (!profile.links.linkedin) add({ severity: "medium", title: "No LinkedIn link", detail: "Recruiters check LinkedIn. Add it on the Profile page." });
-  if (!profile.links.github && /cs|ece|data/.test(s.career.major)) add({ severity: "medium", title: "No GitHub link", detail: "For technical roles, a GitHub link lets reviewers see your code." });
+  if (!profile.links.github && careerMajors(s.career).some((m) => /^(cs|ece|data|cybersecurity|it)$/.test(m))) add({ severity: "medium", title: "No GitHub link", detail: "For technical roles, a GitHub link lets reviewers see your code." });
   if (!profile.phone || !profile.email) add({ severity: "high", title: "Missing contact info", detail: "Add your phone and email on the Profile page." });
   if (!bank.skills.some((g) => g.items.length)) add({ severity: "high", title: "No skills section", detail: "ATS keyword matching relies heavily on a skills section." });
   if (items.length < 3) add({ severity: "medium", title: "Thin resume", detail: `Only ${items.length} experience/project entries are on your main resume. Aim for 3-5.` });
@@ -66,7 +66,7 @@ function ruleChecks(bank: ResumeBank, profile: Profile, s: Settings): RateIssue[
 export async function rateResume(bank: ResumeBank, profile: Profile, s: Settings): Promise<RateReport> {
   const rules = ruleChecks(bank, profile, s);
   const r = mainResume(bank, s.tailoring);
-  const major = majorById(s.career.major);
+  const major = careerMajor(s.career);
   const levels = s.search.jobTypes.map((t) => ({ intern: "internships", new_grad: "new-grad / entry-level roles", any: "roles" })[t]).join(" and ");
   const target = `${major?.id === "other" ? s.career.customMajor || "general" : major?.label ?? "general"} ${levels}`;
 

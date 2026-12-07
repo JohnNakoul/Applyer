@@ -1,13 +1,13 @@
 import { bad, body, json } from "@/lib/api";
 import { withUser } from "@/lib/auth";
-import { CATALOG, companiesForTracks, majorById } from "@/lib/catalog";
+import { CATALOG, careerMajor, companiesForTracks } from "@/lib/catalog";
 import { get, insertCompany, run, uid } from "@/lib/db";
 import { getSettings } from "@/lib/store";
 
 /** Add (and select) every company in one career track, e.g. "Luxury sales". */
 export const POST = withUser(async (req) => {
   const { track } = await body<{ track: string }>(req);
-  const major = majorById((await getSettings()).career.major);
+  const major = careerMajor((await getSettings()).career);
   if (!major) return bad("Pick your major first.");
   const names = companiesForTracks(major, [track]);
   let added = 0;

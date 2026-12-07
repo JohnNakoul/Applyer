@@ -109,7 +109,8 @@ export type TailorMode = "select" | "rewrite" | "aggressive";
 export type Settings = {
   /** First-launch setup finished. */
   setupDone: boolean;
-  career: { onboarded: boolean; major: string; customMajor?: string; tracks: string[] };
+  /** `major` is the first of `majors` (kept for older code and accounts). */
+  career: { onboarded: boolean; major: string; majors?: string[]; customMajor?: string; tracks: string[] };
   llm: {
     provider: LlmProvider;
     apiKey: string;

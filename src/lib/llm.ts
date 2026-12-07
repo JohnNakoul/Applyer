@@ -57,6 +57,7 @@ type Target = { provider: LlmProvider; baseURL: string; apiKey: string; model: s
  */
 export function sharedPool(): Target[] {
   const env = process.env;
+  if (env.SHARED_AI !== "on") return []; // off by default: every user brings their own key
   const t = (provider: LlmProvider, key: string | undefined, model: string, vision = false): Target[] =>
     key ? [{ provider, baseURL: PROVIDERS[provider].baseURL, apiKey: key, model, vision }] : [];
   // gemini-2.5-flash answers in about a second; the newest model (flash-latest) often takes a minute or more (Dec 2026).

@@ -3,7 +3,7 @@ import type { Profile, ResumeBank, Settings } from "./types";
 
 export const DEFAULT_SETTINGS: Settings = {
   setupDone: false,
-  career: { onboarded: false, major: "cs", tracks: ["big_tech"] },
+  career: { onboarded: false, major: "cs", majors: ["cs"], tracks: ["big_tech"] },
   llm: { provider: "gemini", apiKey: "", model: "gemini-flash-latest" },
   search: {
     roleKeywords: [
@@ -113,8 +113,12 @@ function deepMerge<T>(base: T, over: unknown): T {
  *  - ADZUNA_APP_ID / ADZUNA_APP_KEY: shared Adzuna access
  * The browser always runs headless on the server.
  */
-/** The site has at least one shared AI key (Gemini, Groq, Cerebras or OpenRouter). */
-const sharedPoolConfigured = () => !!(process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.CEREBRAS_API_KEY || process.env.OPENROUTER_API_KEY);
+/**
+ * The site offers a shared AI (off by default: every user brings their own key). A host can turn it on with
+ * SHARED_AI=on plus at least one of GEMINI_API_KEY / GROQ_API_KEY / CEREBRAS_API_KEY / OPENROUTER_API_KEY.
+ */
+const sharedPoolConfigured = () =>
+  process.env.SHARED_AI === "on" && !!(process.env.GEMINI_API_KEY || process.env.GROQ_API_KEY || process.env.CEREBRAS_API_KEY || process.env.OPENROUTER_API_KEY);
 
 function applyServerOverrides(s: Settings): Settings {
   // Your own key (Settings → AI, or setup) always wins. Without one, the site's shared AI pool is used (see llm.sharedPool).
