@@ -67,6 +67,21 @@ body {
   font-feature-settings: "cv11", "ss01";
 }
 
+/* Tailwind v4 leaves buttons with the default arrow cursor; show the hand on anything clickable. */
+@layer base {
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  [role="option"],
+  summary,
+  label:has(> input[type="checkbox"]:not(:disabled)),
+  select:not(:disabled) {
+    cursor: pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+}
+
 * {
   scrollbar-width: thin;
   scrollbar-color: var(--line-strong) transparent;
