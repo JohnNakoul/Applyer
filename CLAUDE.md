@@ -1,0 +1,176 @@
+@AGENTS.md
+
+# Applyer: guide for agents
+
+Read this before changing anything. It describes what the product is, how the code fits together, how it's deployed, the decisions the owner already made, and the traps earlier agents hit. Keep it current: when you change architecture, env vars, deploy steps or a decision below, update this file in the same commit.
+
+## 1. What Applyer is
+
+A **website** (no desktop app) that finds jobs and applies to them for the user, with zero input once it's set up.
+
+- **Who it's for:** anyone can sign up. Right now there are very few users, and the owner is the main one (a SWE student targeting internships and new-grad roles at big tech in the US and Canada).
+- **Live site:** https://applyer-omega.vercel.app. The site address is that base URL only; `/login` is just a page.
+- **Repo:** https://github.com/JohnNakoul/Applyer (branch `main`). Pushing to `main` makes Vercel redeploy automatically, and the URL stays the same.
+- **Costs:** everything must stay free (Vercel Hobby, Neon free Postgres, GitHub Actions, Gemini free tier). Don't add paid services.
+
+### Features (all built)
+
+1. **Onboarding**
+   - First-launch step-by-step setup at `/setup`. `settings.setupDone` gates the app; the Shell redirects to `/setup` until it's true.
+   - Majors → track ("big tech", "special field", "everything") → a company list per major that the user can edit. Data lives in `src/lib/catalog.ts` (11 majors, about 241 companies).
+   - Job types (intern / new grad / …) and countries (US, Canada, Remote).
+2. **Profile**
+   - Everything forms ask for.
+   - Work authorization is set **separately per country** (US and Canada each get their own status, sponsorship now/future, relocate and clearance).
+3. **Resume**
+   - **Import:** PDF, DOCX, .tex or plain text; the AI turns it into a structured "bank".
+   - **Builder:** for people with no resume (`/resume/build`).
+   - **Templates:** Jake's (recommended), classic, modern, compact, twocol, or the user's own template (uploaded as PDF/Word/etc. and turned into a template by the AI).
+   - **LaTeX export.**
+4. **Tailoring** per job
+   - Modes: select / rewrite / aggressive.
+   - **It never changes company or project names**; it only edits and reorders bullets and, optionally, technologies.
+   - "Aggressive" technology swaps are allowed on purpose: the owner accepts that risk and puts it on the user.
+   - Each tailored resume gets an ATS keyword/parse score.
+5. **Resume rater:** rule checks plus AI tips, and a comparison to other applicants. The reviewer gives three choices: accept all changes / tell the AI what to change / keep the current resume.
+6. **Cover letter:** optional, with its own tailorer (source plus strength).
+7. **Auto-apply** (can be turned off)
+   - When it's off, each application waits in `awaiting_review` with approve / skip / modify, plus an email.
+   - Practice mode (`apply.dryRun`, **on by default**) fills forms but never submits.
+8. **Rate-limited companies:** e.g. Google allows 3 applications per 30 days. The user is notified before applying, with the number remaining.
+9. **Tracking:** every application is stored with the exact resume (and cover letter) used.
+10. **"Needs you":** CAPTCHA, sign-in walls or failures become `manual_required`, and the user gets a notification with the link.
+11. **"Downbad" mode:** apply broadly through LinkedIn/Indeed/Adzuna sources.
+12. **Chrome extension** (`/extension` page, `extension/`): fills forms in the user's own browser for sign-in sites and LinkedIn Easy Apply.
+13. **Sign-in options:** email + password, or Google / GitHub / Discord.
+14. **Runs while the user is offline:** a GitHub Actions cron runs about every 3 hours.
+
+## 2. Owner's decisions (don't re-ask, don't undo)
+
+- The project is a website only and must work well on mobile.
+- Free hosting only. Every account uses the owner's single `GEMINI_API_KEY`.
+- The owner said to ignore job sites' terms of service. **But don't build CAPTCHA solving or bot-detection evasion.** Those cases go to "Needs you" or the extension instead.
+- The owner removed the no-ai-slop skill and asked for a clean, smooth, mobile-ready UI.
+- **Home page:** must fit one screen with no page scroll and no scrollbar. The Shell locks `/` to `h-dvh`, and the activity list clips with a fade instead of scrolling. Keep it that way.
+- Jake's template is *recommended*, not forced.
+- **Git commits:** commit and push as you go. Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Never commit** `.env.local` or any secret. Never send the user's email or personal details to outside services.
+
+## 3. Stack
+
+| Piece | Choice |
+|---|---|
+| Web app | **Next.js 16.5 App Router** (read `node_modules/next/dist/docs/`; this version differs from what you know), React 19, Tailwind v4, Geist font, lucide-react icons |
+| Database | Postgres via the `postgres` npm driver. Production: Neon. Local: embedded PGlite (`pglite-server`, port 5433) |
+| AI | OpenAI-compatible client pointed at Gemini (`gemini-flash-latest` by default), in `src/lib/llm.ts` |
+| Browser automation | Playwright (worker). On Vercel: `@sparticuz/chromium` + playwright-core (PDF rendering only) |
+| Worker | GitHub Actions `.github/workflows/worker.yml` (cron `17 */3 * * *` + `workflow_dispatch`) runs `npm run worker:once`. Locally, `npm run worker` runs a loop |
+| Email | nodemailer + Gmail app password (`src/lib/notify.ts`) |
+
+### Next.js 16 rules this codebase follows
+
+- `cacheComponents` is on.
+- Route handlers call `await connection()` (helper `dynamic()`).
+- Route `params` is a Promise.
+- The root layout wraps `<Shell>` in `<Suspense>`, because Shell uses `usePathname`.
+- Route files may only export handlers and route config (`maxDuration` etc.); no helper exports.
+
+## 4. Code map
+
+```
+src/app/                  pages (all "use client" UIs) + api/ route handlers
+  page.tsx                Home (one screen)
+  setup/ login/ actions/ ("Needs you") applications/ jobs/ companies/
+  resume/ (tabs: My resume, Template, Review, Cover letter, Try it) resume/build/
+  review/[id]/ (approve/modify one application) profile/ settings/ extension/
+  api/…                   every handler is wrapped in withUser() from src/lib/auth.ts
+src/components/
+  ui.tsx                  design system: Button, Card, Field, Input, Select, Toggle, Sheet, Badge, StatusBadge…
+  Shell.tsx               desktop sidebar / mobile top bar + bottom tabs + "More" sheet; setup redirect; sign out
+  hooks.ts                useApi (redirects to /login on 401, optional poll), send, toast, confetti
+  WorkAuthEditor.tsx      per-country work authorization cards
+  ResumeExtras.tsx, TemplatePicker.tsx
+src/lib/
+  db.ts                   Postgres access: all/get/run with ? placeholders; runAs/uid (AsyncLocalStorage user context);
+                          kvGet/kvSet (user_kv), sysGet/sysSet, saveFile/readFile (bytea), insertMany, schema + SCHEMA_VERSION
+  auth.ts                 scrypt passwords, HMAC session cookie "applyer_session", extension tokens "apx_…", createUser, NO_PASSWORD
+  oauth.ts                Google/GitHub/Discord code flow; siteOrigin() decides the callback URL
+  store.ts                settings/profile/resume-bank load+save, DEFAULT_SETTINGS, server env overrides, migrations
+  types.ts                Settings, Profile, ResumeBank, Application, AppStatus…
+  pipeline.ts             runCycle: discover → match → createApplications → tailor/resume/cover → processApplication
+  dispatch.ts             wakeWorker(): triggers the GitHub Actions workflow (throttled 60s)
+  sources/                job discovery: simplify.ts (SimplifyJobs lists), boards.ts (Greenhouse/Lever/Ashby/Workday APIs),
+                          portals.ts (Amazon/Google/Apple/Microsoft/Meta), adzuna.ts, index.ts
+  apply/                  Playwright engine: scan (SCAN_JS form scanner), answers.ts (profile rules → saved answers → AI),
+                          fill, adapters (greenhouse/lever/ashby single page, workday, generic multistep), captcha detection
+  resume/                 import, tailor, ats, rate, build, templates (Mustache HTML), customTemplate, render (PDF), fonts
+  coverletter.ts, notify.ts, llm.ts, writing.ts, catalog.ts, companySeed.ts, browser.ts, paths.ts
+worker/                   core.ts (claims commands with FOR UPDATE SKIP LOCKED), run-once.ts (Actions), index.ts (local loop)
+worker/dev/               ad-hoc check scripts (check-oauth, check-workauth, check-templates, check-catalog, smoke-scan, screens, probe-portals)
+extension/                MV3 Chrome extension (background.js, content.js, popup.*); lib/scan.js is GENERATED
+scripts/build-extension.ts  generates extension/lib/scan.js from the scanner and zips to public/applyer-extension.zip
+```
+
+### Data model (multi-user)
+
+- **Tables:** `users`, `user_identities` (OAuth links), `user_kv` (settings/profile/bank as JSON), `system_kv`, `companies` (per user), `jobs` (shared across users), `user_jobs` (per-user status), `applications`, `notifications`, `logs`, `commands` (worker queue), `files` (bytea: resumes, PDFs), `extension_tokens`.
+- **Changing the schema:** bump `SCHEMA_VERSION` in `db.ts`.
+- **Per-user code:** run it inside `runAs(userId, fn)`. `uid()` reads the current user.
+
+### Application lifecycle
+
+`AppStatus` (in `types.ts`): `awaiting_confirmation` (rate-limited company, asks first) · `awaiting_review` (auto-apply off) · `queued` → `processing` → `applied` | `dry_run` (practice mode) | `ready_manual` | `manual_required` ("Needs you") | `failed` · or `declined` / `skipped`. For sign-in sites, `processApplication` marks the application `manual_required` and stores the cover letter PDF so the extension or the user can finish it.
+
+## 5. Environment variables
+
+All are documented in `.env.example`. Where they're set:
+
+| Where | Variables |
+|---|---|
+| **Vercel** (Production) | `DATABASE_URL`, `AUTH_SECRET`, `GEMINI_API_KEY`, `GOOGLE_*`, `GITHUB_CLIENT_*`, `DISCORD_*`, `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` (+ optional `GMAIL_*`, `ADZUNA_*`, `APPLYER_URL`) |
+| **GitHub Actions** → *Secrets* tab → Repository secrets | `DATABASE_URL`, `GEMINI_API_KEY` (+ optional `GMAIL_*`, `ADZUNA_*`). **Not** the Variables tab: the workflow's "Check secrets" step fails loudly if they're missing or on the wrong tab |
+| **GitHub Actions** → *Variables* tab | `APPLYER_URL` = `https://applyer-omega.vercel.app` (no `/login`) |
+| **Local** `.env.local` (gitignored) | `DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres`, `AUTH_SECRET` |
+
+### OAuth callback URLs (must match exactly)
+
+- `https://applyer-omega.vercel.app/api/auth/callback/google`
+- `https://applyer-omega.vercel.app/api/auth/callback/github`
+- `https://applyer-omega.vercel.app/api/auth/callback/discord`
+
+To check what the live site uses, open `https://applyer-omega.vercel.app/api/auth/providers?setup`.
+
+## 6. Running and checking
+
+- **Install and run:** `npm install`, then `npm run dev`. That starts the embedded DB, the web server and the worker together.
+- **Checks:** `npm run typecheck`, `npm run lint`. `npm run build` also rebuilds the extension.
+- **Dev scripts:** `npx tsx --env-file=.env.local worker/dev/<script>.ts`.
+- **Memory:** the owner's machine is low on memory, and long-running dev servers have been killed before. Don't leave background servers running, and don't restart a killed one unless the user asks.
+- **Shell:** Windows plus Git Bash. Use scratchpad paths, not `/tmp`, for files Node reads. Bash heredocs have eaten backslashes in regexes before, so use the Write/Edit tools for code containing `\`.
+
+### What has never been verified end-to-end
+
+- Anything that calls Gemini locally (there's no key on the dev machine).
+- A real (non-practice) submission.
+- The extension in a real Chrome.
+
+Say so honestly if asked.
+
+## 7. Gotchas and their fixes (don't reintroduce)
+
+- **Scripts run in the page by Playwright** (`page.evaluate`) are kept as **strings** (SCAN_JS etc.). tsx injects `__name` into functions, which breaks them.
+- **PGlite** breaks with concurrent connections ("bind message supplies N parameters"). For the embedded DB, keep `--max-connections=1`, pool `max 1` and `idle_timeout 1`.
+- **Fonts in PDFs:** `withFonts` must insert after `<head>`. Anything before the doctype triggers quirks mode and wrong page counts. Page measurement uses the max element bottom.
+- **Workday:**
+  - On HTTP 429, retry once after 15s, then throw `RateLimited` and skip Workday for the rest of the run.
+  - Some tenants return 422 (AMD → custom portal).
+- **Greenhouse:** has hidden duplicate inputs. The scanner skips `aria-hidden`/`tabindex=-1` low-opacity inputs, and file fields use the question text as the label.
+- **Ashby:** checkbox groups are grouped by the smallest container, plus the field's own heading inside its fieldset.
+- **Work-authorization country:** decided from the question text ("Canada/Canadian" or "United States/U.S./USA/America"), otherwise from the job's location. Never match a bare "us": it breaks "require us to sponsor". Test with `worker/dev/check-workauth.ts`.
+- **OAuth:**
+  - `siteOrigin()` uses `APPLYER_URL`, then Vercel's production domain, then the request origin.
+  - Vercel preview URLs must never be used for callbacks.
+  - The start route redirects to the main origin first, so the state cookie and the callback are on the same host.
+- **Profile edit setters:** they receive a structuredClone `(x, v)`. Don't mutate state.
+- **Components:** never define them inside render (inputs lose focus). Use render functions.
+- **Template thumbnails:** the custom-template thumbnail id is `yours`, because `/custom` is the upload route.
