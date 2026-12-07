@@ -17,7 +17,7 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
 
 1. **Onboarding**
    - First-launch step-by-step setup at `/setup`. `settings.setupDone` gates the app; the Shell redirects to `/setup` until it's true.
-   - Step order: Welcome → Your AI (required) → **Your resume** (the AI reads it, including hidden PDF link URLs, to pre-fill the next steps) → About you → Your field (major; 26 options) → Your degrees (several) → Work experience (saved as resume-bank `experience` items) → Work authorization → What you're looking for → Where to apply → Your companies → Where to look → Resume tailoring (+ cover letters) → Resume look (template) → How to apply → Notifications (only if the site has email) → All set.
+   - Step order: Welcome → Your AI (required) → **Your resume** (the AI reads it, including hidden PDF link URLs, to pre-fill the next steps) → About you → Your field (major; 26 options) → Your degrees (several) → Work experience (saved as resume-bank `experience` items) → Work authorization → Voluntary questions (EEO: gender, race, veteran/military, disability, LGBTQ+; `EeoEditor`) → What you're looking for → Where to apply → Your companies → Where to look → Resume tailoring (+ cover letters) → Resume look (template) → How to apply → Notifications (only if the site has email) → All set.
    - **Every option on the Settings page appears in setup.** Both use the same components in `src/components/SettingsSections.tsx`; add new settings there so they show up in both places. Setup saves with `forSave()` (leaves out `resumeTemplate`, `coverLetterTailoring`, `llm`, which other components save themselves) so it never writes stale copies.
    - Majors → track ("big tech", "special field", "everything") → a company list per major that the user can edit. Data lives in `src/lib/catalog.ts` (11 majors, about 241 companies).
    - Job types (intern / new grad / …) and countries (US, Canada, Remote).
@@ -37,13 +37,19 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
 5. **Resume rater:** rule checks plus AI tips, and a comparison to other applicants. The reviewer gives three choices: accept all changes / tell the AI what to change / keep the current resume.
 6. **Cover letter:** optional, with its own tailorer (source plus strength).
 7. **Auto-apply** (can be turned off)
+   - **Low match:** if the best tailored resume still scores below `tailoring.minAtsScore`, the application goes to `awaiting_review` with the reason in `error` (shown in Needs you → Ready to send: approve to apply anyway, or skip). No cover letter is written for it.
+   - **Start fresh** (`search.notBefore`, YYYY-MM-DD, on by default for new accounts in setup): jobs posted (or first seen, if the date is unknown) before that day are filtered out.
    - When it's off, each application waits in `awaiting_review` with approve / skip / modify, plus an email.
    - Practice mode (`apply.dryRun`, **on by default**) fills forms but never submits.
 8. **Rate-limited companies:** e.g. Google allows 3 applications per 30 days. The user is notified before applying, with the number remaining.
 9. **Tracking:** every application is stored with the exact resume (and cover letter) used.
 10. **"Needs you":** CAPTCHA, sign-in walls or failures become `manual_required`, and the user gets a notification with the link.
 11. **"Downbad" mode:** apply broadly through LinkedIn/Indeed/Adzuna sources.
-12. **Chrome extension** (`/extension` page, `extension/`): fills forms in the user's own browser for sign-in sites and LinkedIn Easy Apply.
+12. **Chrome extension** (`/extension` page, `extension/`): fills forms in the user's own browser.
+   - Gets the queue of `manual_required` applications: sign-in portals, LinkedIn Easy Apply, and **all Workday jobs** (Workday shows headless browsers a Cloudflare "Security Check"; never try to get past it).
+   - **Fill this page** (popup): fills any application the user has open, page by page, with the main resume (`/api/extension/file` without `app` renders it), and stops before Submit.
+   - **Sign-ins:** on a password page it asks `/api/extension/login?host=` for the saved sign-in (Profile → Job-site sign-ins, `profile.siteLogins`, else email + `accountPassword`), signs in, or creates the account on Workday. At most 2 tries per host per tab.
+   - Dropdown matching mirrors `answers.ts` (`bestOption`, `sameName`), and asks the server's AI (`/api/extension/answers` with `pick`) when no option matches.
 13. **Sign-in options:** email + password, or Google / GitHub / Discord.
 14. **Runs while the user is offline:** a GitHub Actions cron runs every 30 minutes, 8 AM–9 PM Eastern; each user picks their own interval (30 min–6 h) and active hours (default 8 AM–8 PM ET).
 
@@ -185,3 +191,5 @@ Say so honestly if asked.
 - **Profile edit setters:** they receive a structuredClone `(x, v)`. Don't mutate state.
 - **Components:** never define them inside render (inputs lose focus). Use render functions.
 - **Template thumbnails:** the custom-template thumbnail id is `yours`, because `/custom` is the upload route.
+- **Dropdowns (fill.ts):** open the list *before* typing (typing "Decline to self-identify" hides "I don't wish to answer"), scope options to the input's `aria-controls` list (Greenhouse pages also carry ~250 hidden phone-country `role=option`s), then try shorter queries, then the AI (`aiPick`), then "Other". `bestOption` ignores accents/apostrophes, knows degree spellings, and never crosses a negation ("not a veteran" ≠ "protected veteran"). School names use the strict `sameName` (a different school sharing one word is worse than "Other"). Test with `worker/dev/check-dropdowns.ts` (real forms, never submits).
+- **Vercel data transfer (Hobby: 10 GB/month Fast Origin Transfer):** `withUser` adds an ETag to JSON GET responses and answers `304` with no body when the client's `If-None-Match` matches; `useApi` sends it. Keep polling slow (status 15–30 s, lists 30–60 s) and hidden-tab polling off.

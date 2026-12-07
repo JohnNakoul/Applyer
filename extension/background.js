@@ -44,29 +44,32 @@ async function inject(tabId) {
   await chrome.scripting.executeScript({ target: { tabId }, files: ["lib/scan.js", "content.js"] });
 }
 
-/** Open the job in its own window, run the filler, and follow the site through page loads. */
+/** Run the filler in a tab and follow the site through page loads (Apply → sign in → Next → …). */
+async function driveTab(tabId, msg) {
+  for (let pageLoad = 0; pageLoad < 10; pageLoad++) {
+    await waitLoaded(tabId);
+    await sleep(1500);
+    await inject(tabId);
+    try {
+      const res = await chrome.tabs.sendMessage(tabId, msg);
+      if (res) return res;
+    } catch {
+      // The page navigated mid-step (Apply / Next / sign in). Pick up again on the new page.
+      await sleep(1500);
+    }
+  }
+  return { status: "manual_required", reason: "The site kept reloading. The window is open for you." };
+}
+
+/** Open the job in its own window and apply. */
 async function applyOne(app, dryRun) {
   const win = await chrome.windows.create({ url: app.url, focused: false, width: 1200, height: 900 });
   const tabId = win.tabs[0].id;
   let keepOpen = false;
   try {
-    for (let pageLoad = 0; pageLoad < 8; pageLoad++) {
-      await waitLoaded(tabId);
-      await sleep(1500);
-      await inject(tabId);
-      try {
-        const res = await chrome.tabs.sendMessage(tabId, { type: "run", appId: app.id, dryRun });
-        if (res) {
-          keepOpen = res.status === "manual_required";
-          return res;
-        }
-      } catch {
-        // The page navigated mid-step (Apply / Next). Pick up again on the new page.
-        await sleep(1500);
-      }
-    }
-    keepOpen = true;
-    return { status: "manual_required", reason: "The site kept reloading. The window is open for you." };
+    const res = await driveTab(tabId, { type: "run", appId: app.id, dryRun });
+    keepOpen = res.status === "manual_required";
+    return res;
   } catch (e) {
     return { status: "failed", reason: String(e).slice(0, 200) };
   } finally {
@@ -75,7 +78,21 @@ async function applyOne(app, dryRun) {
   }
 }
 
-const STATUS = { applied: "Applied", dry_run: "Practice run done", manual_required: "Needs you", failed: "Didn't work" };
+/** "Fill this page": any job application you have open, even one Applyer didn't find. Never submits. */
+async function fillCurrent() {
+  const [tab] = await chrome.tabs.query({ active: true, lastFocusedWindow: true });
+  if (!tab || !/^https?:/.test(tab.url || "")) return { status: "failed", reason: "Open a job application page first." };
+  const me = await api("/api/extension/me");
+  if (!me.ok) return { status: "failed", reason: me.error };
+  say(`Filling ${new URL(tab.url).host}…`);
+  // Forget the job read from the previous page this tab filled.
+  await chrome.scripting.executeScript({ target: { tabId: tab.id }, func: () => sessionStorage.removeItem("applyer-page") }).catch(() => {});
+  const res = await driveTab(tab.id, { type: "run", appId: null, dryRun: true, current: true });
+  say(res.reason || STATUS[res.status] || res.status);
+  return res;
+}
+
+const STATUS = { filled: "Filled in", applied: "Applied", dry_run: "Practice run done", manual_required: "Needs you", failed: "Didn't work" };
 
 async function runQueue() {
   if (state.running) return;
@@ -172,6 +189,10 @@ chrome.runtime.onMessage.addListener((msg, _sender, send) => {
     send({ ok: true });
   }
   if (msg.type === "status") send(state);
+  if (msg.type === "fillCurrent") {
+    fillCurrent().then(send);
+    return true;
+  }
   if (msg.type === "findLinkedIn") {
     findLinkedIn().then(send);
     return true;

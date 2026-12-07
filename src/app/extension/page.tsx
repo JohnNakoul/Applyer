@@ -14,7 +14,10 @@ const STEPS = [
     Click <b>Load unpacked</b> and choose the <b>applyer-extension</b> folder.
   </>,
   <>Pin Applyer from the puzzle-piece menu, open it, and paste this website&apos;s address and the token below.</>,
-  <>Sign in to LinkedIn, Google, Amazon, Meta, Microsoft or Apple in Chrome as usual. The extension uses those sign-ins.</>,
+  <>Sign in to LinkedIn, Amazon, Microsoft and similar sites in Chrome as usual: Chrome remembers those sign-ins, and so does the extension. For Workday and other sites that need an account per company, save a password under Profile → Job-site sign-ins and the extension signs in (or creates the account) for you.</>,
+  <>
+    Already updated? Re-download, unzip over the old folder, and click the reload arrow on the Applyer card in <code className="rounded bg-subtle px-1.5 py-0.5 text-[13px]">chrome://extensions</code>.
+  </>,
 ];
 
 export default function ExtensionPage() {
@@ -48,7 +51,7 @@ export default function ExtensionPage() {
     <>
       <PageHeader
         title="Chrome extension"
-        description="Some sites only let you apply while you're signed in: LinkedIn Easy Apply, Google, Amazon, Meta, Microsoft and Apple. The extension applies to those from your own browser, using the resume Applyer tailored."
+        description="Some sites only work from a real browser: Workday (security check), LinkedIn Easy Apply, Amazon, Microsoft and other sign-in sites. The extension applies to those from your own browser with the resume Applyer tailored. It also has a Fill this page button for any application you have open, even jobs Applyer didn't find."
       />
       <div className="space-y-5">
         <Card title="Install it" description="Works in Chrome, Edge, Brave and Arc on a computer.">

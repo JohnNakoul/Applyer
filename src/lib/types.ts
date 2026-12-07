@@ -44,6 +44,8 @@ export type Profile = {
     hispanicLatino: string;
     veteran: string;
     disability: string;
+    sexualOrientation?: string;
+    transgender?: string;
   };
   availability: {
     earliestStart?: string;
@@ -56,6 +58,8 @@ export type Profile = {
   answers: { question: string; answer: string; learned?: boolean }[];
   /** Password used when a site (e.g. Workday) requires creating an account. */
   accountPassword?: string;
+  /** Sign-ins for specific job sites (e.g. "amazon.jobs", "myworkdayjobs.com"); the extension uses them to sign in for you. */
+  siteLogins?: { site: string; email: string; password: string }[];
 };
 
 // ---------- Resume bank ----------
@@ -131,6 +135,8 @@ export type Settings = {
     jobTypes: ("intern" | "new_grad" | "any")[];
     countries: ("US" | "Canada" | "Remote")[];
     postedWithinDays: number;
+    /** "Start fresh": ignore jobs posted before this day (YYYY-MM-DD), e.g. the day you signed up. */
+    notBefore?: string;
     /** Which companies aggregator listings (SimplifyJobs) may apply to. */
     companyScope: "selected" | "all";
     sources: { simplifyInternships: boolean; simplifyNewGrad: boolean; companyBoards: boolean; adzuna: boolean; portals: boolean; linkedin: boolean };

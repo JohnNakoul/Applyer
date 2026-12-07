@@ -5,10 +5,23 @@ import { useCallback, useEffect, useState } from "react";
 // Components that ask for the same URL at the same moment (e.g. the sidebar and the home page both
 // polling /api/status) share one request instead of hitting the server twice.
 const inflight = new Map<string, { at: number; p: Promise<Response> }>();
+// Last answer per URL: polls send its tag, and the server replies "not modified" (no body) when nothing changed.
+const lastBody = new Map<string, { etag: string; text: string }>();
+async function conditionalFetch(url: string): Promise<Response> {
+  const prev = lastBody.get(url);
+  const r = await fetch(url, { cache: "no-store", headers: prev ? { "if-none-match": prev.etag } : {} });
+  if (r.status === 304 && prev) return new Response(prev.text, { status: 200, headers: { "content-type": "application/json" } });
+  const etag = r.headers.get("etag");
+  if (r.ok && etag) {
+    const text = await r.clone().text();
+    if (text.length < 2_000_000) lastBody.set(url, { etag, text });
+  }
+  return r;
+}
 function sharedFetch(url: string): Promise<Response> {
   const hit = inflight.get(url);
   if (hit && Date.now() - hit.at < 1500) return hit.p.then((r) => r.clone());
-  const p = fetch(url, { cache: "no-store" });
+  const p = conditionalFetch(url);
   inflight.set(url, { at: Date.now(), p });
   return p.then((r) => r.clone());
 }

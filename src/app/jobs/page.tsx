@@ -39,8 +39,8 @@ export default function Jobs() {
     const t = setTimeout(() => setDebounced(q), 250);
     return () => clearTimeout(t);
   }, [q]);
-  const { data: status } = useApi<{ worker: { busy: boolean } }>("/api/status", { poll: 10000 });
-  const { data, reload } = useApi<{ rows: Job[]; counts: { status: string; n: number }[]; total: number }>(`/api/jobs?status=${tab}&q=${encodeURIComponent(debounced)}`, { poll: 30000 });
+  const { data: status } = useApi<{ worker: { busy: boolean } }>("/api/status", { poll: 30000 });
+  const { data, reload } = useApi<{ rows: Job[]; counts: { status: string; n: number }[]; total: number }>(`/api/jobs?status=${tab}&q=${encodeURIComponent(debounced)}`, { poll: 60000 });
   const count = (s: string) => (s === "all" ? data?.total : data?.counts.find((c) => c.status === s)?.n) ?? 0;
 
   const act = async (id: string, action: string, msg: string) => {

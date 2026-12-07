@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "Applyer",
-  "version": "1.0.0",
-  "description": "Applies to the jobs Applyer prepared for you, from your own signed-in browser (LinkedIn, Google, Amazon, Meta, Microsoft, Apple and more).",
+  "version": "1.1.0",
+  "description": "Applies to the jobs Applyer prepared for you from your own browser (Workday, LinkedIn, Amazon, Microsoft and more), and fills any application you have open.",
   "action": { "default_popup": "popup.html", "default_title": "Applyer" },
   "background": { "service_worker": "background.js" },
   "permissions": ["storage", "tabs", "scripting", "windows", "alarms"],

@@ -149,3 +149,7 @@ a {
   color: var(--accent);
   text-decoration: none;
 }
+.small {
+  font-size: 12px;
+  margin: -4px 0 6px;
+}

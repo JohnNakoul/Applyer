@@ -210,7 +210,8 @@ async function setApp(id: number, fields: Record<string, unknown>) {
 /** Sites the server can't apply to (they need your signed-in browser): finished by the Chrome extension or by you. */
 const needsSignedInBrowser = (url: string) => {
   const k = detectAts(url);
-  return k === "linkedin" || k === "portal";
+  // Workday shows automated browsers a Cloudflare security check, and needs an account per company anyway.
+  return k === "linkedin" || k === "portal" || k === "workday";
 };
 
 /** The answers you approved/edited on the review page (read fresh: you may have edited them after this run started). */
@@ -258,8 +259,15 @@ export async function processApplication(id: number) {
         ats_score: b.report?.score ?? null,
         ats_report: b.report ? JSON.stringify(b.report) : null,
       });
-      if (b.report && b.report.score < s.tailoring.minAtsScore)
-        await log("warn", `#${id}: best ATS score ${b.report.score} is below your target ${s.tailoring.minAtsScore} (missing: ${b.report.missing.slice(0, 8).join(", ")}).`);
+      // Even the best rewording scores too low: the job asks for things your resume doesn't have.
+      // Don't spend an application on it; ask you instead (apply anyway, or skip).
+      if (b.report && b.report.score < s.tailoring.minAtsScore) {
+        const why = `ATS score ${b.report.score} is below your target of ${s.tailoring.minAtsScore}, even after rewording. Missing: ${b.report.missing.slice(0, 8).join(", ")}. Apply anyway, or skip it.`;
+        await set({ status: "awaiting_review", error: why });
+        await log("warn", `#${id}: ATS score ${b.report.score} is below your target ${s.tailoring.minAtsScore}; waiting for you.`);
+        await notify("review", `Low match: ${app.title} at ${app.company_name}`, why, { link: `${APP_URL}/review/${id}`, applicationId: id });
+        return;
+      }
     }
 
     let clText = app.cover_letter;
@@ -302,7 +310,7 @@ export async function processApplication(id: number) {
         const pdf = await coverLetterPdf(clText, outBase).catch(() => null);
         if (pdf) await storeFile(pdf);
       }
-      await set({ status: "manual_required", error: "This site needs you to be signed in. Use the Applyer Chrome extension to apply automatically, or open the link and submit." });
+      await set({ status: "manual_required", error: "This site only works from your own browser (sign-in or security check). The Applyer Chrome extension applies to it for you; or open the link and submit." });
       await notify("manual", `Ready for the extension: ${app.title} at ${app.company_name}`, "Your tailored resume is ready. Open the Applyer extension to apply, or apply yourself.", { link: app.url, applicationId: id });
       return;
     }

@@ -45,7 +45,7 @@ function Logo() {
 export function Shell({ children }: { children: React.ReactNode }) {
   const path = usePathname();
   const router = useRouter();
-  const { data } = useApi<Status>("/api/status", { poll: 10000 });
+  const { data } = useApi<Status>("/api/status", { poll: 30000 });
   const toasts = useToasts();
   const [moreOpen, setMoreOpen] = useState(false);
   const inSetup = path.startsWith("/setup") || path.startsWith("/login");

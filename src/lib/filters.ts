@@ -45,6 +45,12 @@ export function matchJob(job: Job, company: Company | undefined, s: Settings): {
     if (age > s.search.postedWithinDays) return { ok: false, reason: `posted ${Math.round(age)} days ago` };
   }
 
+  // Start fresh: nothing posted (or, when the date is unknown, first seen) before the day you chose.
+  if (s.search.notBefore) {
+    const when = new Date(job.posted_at || job.discovered_at).getTime();
+    if (when < new Date(`${s.search.notBefore}T00:00:00-05:00`).getTime()) return { ok: false, reason: `posted before ${s.search.notBefore} (start date in Settings)` };
+  }
+
   if (job.source.startsWith("simplify") || job.source === "adzuna" || job.source === "linkedin") {
     if (s.search.companyScope === "selected" && (!company || !company.enabled)) return { ok: false, reason: "company not in your list" };
   } else if (company && !company.enabled) {

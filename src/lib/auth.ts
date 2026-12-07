@@ -97,8 +97,24 @@ export function withUser<C = unknown>(handler: Handler<C>): Handler<C> {
   return async (req, ctx) => {
     const id = await currentUserId(req);
     if (!id) return Response.json({ error: "Please sign in." }, { status: 401 });
-    return runAs(id, () => handler(req, ctx));
+    const res = await runAs(id, () => handler(req, ctx));
+    return req.method === "GET" ? notModified(req, res) : res;
   };
+}
+
+/**
+ * Pages poll for updates every few seconds. When nothing changed since the last poll, answer "304 Not Modified"
+ * with an empty body instead of sending the same JSON again: Vercel's free plan counts every byte sent.
+ */
+async function notModified(req: Request, res: Response): Promise<Response> {
+  if (res.status !== 200 || !(res.headers.get("content-type") || "").includes("application/json")) return res;
+  const text = await res.text();
+  const etag = `"${createHash("sha1").update(text).digest("base64url").slice(0, 20)}"`;
+  const headers = new Headers(res.headers);
+  headers.set("etag", etag);
+  headers.set("cache-control", "private, no-cache");
+  if (req.headers.get("if-none-match") === etag) return new Response(null, { status: 304, headers });
+  return new Response(text, { status: 200, headers });
 }
 
 /** Create an account with the default company list and a profile started from what we know. */

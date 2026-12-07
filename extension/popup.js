@@ -53,6 +53,15 @@ $("save").onclick = async () => {
   }
   show();
 };
+$("fill").onclick = async () => {
+  $("fill").disabled = true;
+  $("fill").textContent = "Filling…";
+  const r = await send({ type: "fillCurrent" });
+  $("fill").disabled = false;
+  $("fill").textContent = "Fill this page";
+  if (r && r.reason) alert(r.reason);
+  refresh();
+};
 $("start").onclick = async () => {
   await send({ type: "start" });
   refresh();

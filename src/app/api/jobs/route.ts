@@ -13,7 +13,7 @@ export const GET = withUser(async (req) => {
      FROM user_jobs uj JOIN jobs j ON j.id = uj.job_id
      LEFT JOIN applications a ON a.user_id = uj.user_id AND a.job_id = uj.job_id
      WHERE uj.user_id = ? AND (? = 'all' OR uj.status = ?) AND (lower(j.title) LIKE ? OR lower(j.company_name) LIKE ?)
-     ORDER BY COALESCE(j.posted_at, j.discovered_at) DESC LIMIT 300`,
+     ORDER BY COALESCE(j.posted_at, j.discovered_at) DESC LIMIT 200`,
     uid(), status, status, q, q,
   );
   const counts = await all("SELECT status, COUNT(*) AS n FROM user_jobs WHERE user_id = ? GROUP BY status", uid());

@@ -2,8 +2,8 @@
 
 import { Plus, Trash2 } from "lucide-react";
 import { DEGREES, FIELDS, SCHOOLS } from "@/lib/education";
-import type { Education, ResumeItem } from "@/lib/types";
-import { Button, Combobox, Field, Input, Textarea } from "./ui";
+import type { Education, Profile, ResumeItem } from "@/lib/types";
+import { Button, Combobox, Field, Input, Select, Textarea } from "./ui";
 
 const blankEdu = (): Education => ({ school: "", degree: "", field: "" });
 
@@ -101,6 +101,34 @@ export function ExperienceEditor({ value, onChange }: { value: ResumeItem[]; onC
       <Button variant="secondary" className="w-full" onClick={() => onChange([...value, blankExperience()])}>
         <Plus className="size-4" /> {value.length ? "Add another job" : "Add a job or internship"}
       </Button>
+    </div>
+  );
+}
+
+const DECLINE = "Decline to self-identify";
+/** Your answers to the voluntary questions; Applyer maps them to whatever wording each form uses. */
+const EEO: { key: keyof Profile["eeo"]; label: string; options: string[] }[] = [
+  { key: "gender", label: "Gender", options: [DECLINE, "Male", "Female", "Non-binary"] },
+  { key: "transgender", label: "Do you identify as transgender?", options: [DECLINE, "No", "Yes"] },
+  { key: "sexualOrientation", label: "Sexual orientation", options: [DECLINE, "Heterosexual / straight", "Gay or lesbian", "Bisexual", "Queer", "Asexual", "Another orientation"] },
+  { key: "race", label: "Race / ethnicity", options: [DECLINE, "Asian", "East Asian", "South Asian", "Southeast Asian", "Black or African American", "Hispanic or Latino", "Middle Eastern or North African", "White", "Native American or Alaska Native", "Native Hawaiian or Other Pacific Islander", "Two or More Races"] },
+  { key: "hispanicLatino", label: "Hispanic or Latino", options: [DECLINE, "Yes", "No"] },
+  { key: "veteran", label: "Veteran / military status", options: ["I am not a veteran", "I identify as a protected veteran", "I am a veteran, but not a protected veteran", "I am on active duty or in the reserves", DECLINE] },
+  { key: "disability", label: "Disability", options: ["I do not want to answer", "No, I do not have a disability", "Yes, I have a disability (or previously had a disability)"] },
+];
+
+export function EeoEditor({ value, onChange }: { value: Profile["eeo"]; onChange: (next: Profile["eeo"]) => void }) {
+  return (
+    <div className="grid gap-4 sm:grid-cols-2">
+      {EEO.map((q) => {
+        const cur = value[q.key] || q.options[0];
+        const options = q.options.includes(cur) ? q.options : [cur, ...q.options];
+        return (
+          <Field key={q.key} label={q.label}>
+            <Select value={cur} onChange={(e) => onChange({ ...value, [q.key]: e.target.value })} options={options.map((o) => ({ value: o, label: o }))} />
+          </Field>
+        );
+      })}
     </div>
   );
 }

@@ -48,7 +48,7 @@ function Notice({ href, icon: Icon, tone, children }: { href: string; icon: type
 }
 
 export default function Home() {
-  const { data, reload } = useApi<Status>("/api/status", { poll: 10000 });
+  const { data, reload } = useApi<Status>("/api/status", { poll: 15000 });
   const [busy, setBusy] = useState<string | null>(null);
 
   const go = async (type: string, msg: string) => {

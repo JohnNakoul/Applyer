@@ -21,6 +21,7 @@ class NeedsHuman extends Error {}
 const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 const CONFIRM_RE =
   /thank(s| you) for (applying|your (application|interest))|application (has been |was )?(submitted|received)|we('|’)ve received your application|successfully (submitted|applied)|your application is (complete|in)/i;
+const BOT_CHECK_RE = /^just a moment|security check|attention required|verify you are human|checking your browser|access denied/im;
 const VERIFY_EMAIL_RE = /(verification|security) code|enter the code (we )?sent|check your email to (verify|confirm)/i;
 
 async function shot(page: Page, appId: number, tag: string): Promise<string> {
@@ -161,6 +162,10 @@ export async function applyToJob(
     await page.goto(target, { waitUntil: "domcontentloaded", timeout: 45000 });
     await pause(2500);
     const text = String(await page.evaluate(PAGE_TEXT_JS));
+    // Bot checks (Cloudflare "Just a moment…", "Security Check"): never try to get past them; the extension uses your own browser.
+    if (BOT_CHECK_RE.test(`${await page.title().catch(() => "")}
+${text.slice(0, 400)}`))
+      throw new NeedsHuman("This site blocks automated browsers with a security check. The Applyer Chrome extension can apply from your own browser, or open the link and apply.");
     if (/no longer (accepting|available|open)|job (is )?(closed|not found)|position has been filled|page (you are looking for )?(could not|cannot) be found/i.test(text))
       return { status: "failed", reason: "The posting is closed or no longer exists.", answers };
 

@@ -22,7 +22,19 @@ const RULES: [label: string, sql: string][] = [
      ) old
      WHERE f.user_id = old.user_id AND f.path = old.path AND old.n > 2 AND f.created_at < now() - interval '1 day'`,
   ],
-  ["activity logs", "DELETE FROM logs WHERE created_at < now() - interval '7 days'"],
+  // Resumes of applications that never went out (skipped, declined, failed) aren't needed after a week.
+  [
+    "unsent resumes",
+    `DELETE FROM files f USING applications a
+     WHERE a.user_id = f.user_id AND a.status IN ('declined', 'skipped', 'failed') AND a.updated_at < now() - interval '7 days'
+       AND a.resume_pdf IS NOT NULL AND f.path LIKE regexp_replace(a.resume_pdf, '\\.pdf$', '') || '%'`,
+  ],
+  [
+    "unsent resume links",
+    `UPDATE applications SET resume_pdf = NULL, resume_tex = NULL
+     WHERE status IN ('declined', 'skipped', 'failed') AND updated_at < now() - interval '7 days' AND resume_pdf IS NOT NULL`,
+  ],
+  ["activity logs","DELETE FROM logs WHERE created_at < now() - interval '7 days'"],
   ["read notifications", "DELETE FROM notifications WHERE read = 1 AND created_at < now() - interval '30 days'"],
   ["old notifications", "DELETE FROM notifications WHERE created_at < now() - interval '90 days'"],
   ["finished commands", "DELETE FROM commands WHERE status IN ('done', 'error') AND created_at < now() - interval '1 day'"],

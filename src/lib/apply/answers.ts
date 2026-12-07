@@ -27,8 +27,34 @@ export function isOpenEnded(f: Field): boolean {
   return f.kind === "textarea" || (f.kind === "text" && l.length > 50 && /\bwhy\b|describe|tell us|explain|what (excites|interests|motivates)|share|how would you/.test(l));
 }
 
-const norm = (s: string) => s.toLowerCase().replace(/[^a-z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
-const DECLINE = /decline|prefer not|don'?t wish|do not wish|not to (answer|say|disclose)|choose not|not wish to/i;
+/** Lowercase, accents removed ("Montréal" → "montreal"), apostrophes dropped ("Master's" → "masters"). */
+const norm = (s: string) =>
+  s
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/['’]/g, "")
+    .replace(/[^a-z0-9 ]/g, " ")
+    .replace(/\s+/g, " ")
+    .trim();
+const DECLINE = /decline|prefer not|don'?t wish|do not wish|don'?t want|do not want|not to (answer|say|disclose)|choose not|not wish to|rather not/i;
+
+const STOP = new Set(["of", "the", "a", "an", "in", "and", "to", "i", "am", "my", "or", "for", "at", "de", "degree"]);
+// Same thing, different words: degrees are written a dozen ways.
+const SYNONYMS: [RegExp, string][] = [
+  [/\b(masters?|meng|m eng|msc|m sc|mse|mas|mba|ma|ms|m s)\b/g, "master"],
+  [/\b(bachelors?|beng|b eng|bsc|b sc|bse|bas|ba|bs|b s|baccalaureate|undergraduate)\b/g, "bachelor"],
+  [/\b(phd|ph d|doctorate|doctoral|doctor)\b/g, "doctor"],
+  // Not a veteran, said five different ways.
+  [/\b(i am not a (protected )?veteran|not a (protected )?veteran|i have never served( in the military)?|never served( in the military)?|no military (service|experience))\b/g, "civilian"],
+  [/\b(associates?)\b/g, "associate"],
+  [/\b(engineering|engineer)\b/g, "engineering"],
+  [/\b(usa|u s|us|united states of america)\b/g, "united states"],
+];
+const canon = (s: string) => SYNONYMS.reduce((t, [re, to]) => t.replace(re, to), norm(s));
+const tokens = (s: string) => new Set(canon(s).split(" ").filter((w) => w && !STOP.has(w)).map((w) => (w.length > 4 ? w.replace(/s$/, "") : w)));
+
+const negated = (s: string) => /\b(not|no|never|dont|non|none|neither)\b/.test(norm(s));
 
 /** Pick the option that best matches the desired answer, or null if nothing is close. */
 export function bestOption(desired: string, options: string[]): string | null {
@@ -38,21 +64,24 @@ export function bestOption(desired: string, options: string[]): string | null {
     const o = options.find((x) => DECLINE.test(x));
     if (o) return o;
   }
-  const exact = options.find((o) => norm(o) === d);
+  const exact = options.find((o) => norm(o) === d) ?? options.find((o) => canon(o) === canon(desired));
   if (exact) return exact;
   if (/^yes\b/.test(d)) return options.find((o) => /^yes\b/i.test(o.trim())) ?? null;
   if (/^no\b/.test(d)) return options.find((o) => /^no\b/i.test(o.trim())) ?? null;
-  const starts = options.find((o) => norm(o).startsWith(d) || d.startsWith(norm(o)));
+  // "I am NOT a protected veteran" must never pick "I identify as a protected veteran".
+  const same = options.filter((o) => negated(o) === negated(desired));
+  const starts = same.find((o) => norm(o).startsWith(d) || d.startsWith(norm(o)));
   if (starts && norm(starts).length >= 2) return starts;
-  const inc = options.find((o) => norm(o).length >= 3 && (norm(o).includes(d) || d.includes(norm(o))));
+  const inc = same.find((o) => norm(o).length >= 3 && (norm(o).includes(d) || d.includes(norm(o))));
   if (inc) return inc;
-  const dt = new Set(d.split(" "));
+  const dt = tokens(desired);
   let best: string | null = null;
   let bestScore = 0;
-  for (const o of options) {
-    const ot = new Set(norm(o).split(" "));
+  for (const o of same) {
+    const ot = tokens(o);
     const inter = [...dt].filter((t) => ot.has(t)).length;
-    const score = inter / Math.max(1, Math.min(dt.size, ot.size));
+    // Mostly overlap, with a small bonus for options that don't add many extra words.
+    const score = inter / Math.max(1, Math.min(dt.size, ot.size)) + inter / Math.max(1, Math.max(dt.size, ot.size)) / 10;
     if (score > bestScore) {
       bestScore = score;
       best = o;
@@ -60,6 +89,52 @@ export function bestOption(desired: string, options: string[]): string | null {
   }
   return bestScore >= 0.5 ? best : null;
 }
+
+/** Strict match for names (schools, employers): every distinctive word must be there, so
+ * "Polytechnique Montréal" never becomes "Ecole Polytechnique" (a different school). */
+export function sameName(desired: string, options: string[]): string | null {
+  const plain = (x: string) => new Set(norm(x).split(" ").filter((w) => w.length > 2 && !/^(ecole|universite|university|college|school|institute|of|the|de|du|des|and)$/.test(w)));
+  const d = plain(desired);
+  if (!d.size) return null;
+  return options.find((o) => [...d].every((w) => plain(o).has(w))) ?? null;
+}
+
+/**
+ * When no option matches the wording, ask the AI which one means the same thing
+ * ("No" → "I have never worked at Robinhood", "Master of Engineering" → "Master's Degree").
+ * Returns null if none fits or the AI isn't available.
+ */
+export async function aiPick(question: string, desired: string, options: string[]): Promise<string | null> {
+  const list = options.map((o) => o.trim()).filter(Boolean).slice(0, 120);
+  if (!list.length || !desired.trim()) return null;
+  try {
+    const out = await chatJSON<{ choice: string | null }>(
+      "You pick the dropdown option on a job application that best matches the candidate's intended answer.",
+      `Question: ${question}
+Candidate's answer: ${desired}
+Options:
+${list.map((o, i) => `${i + 1}. ${o}`).join("\n")}
+
+Pick the option with the same meaning (synonyms, abbreviations, a broader category, or "Other" if that's the only fit). Never pick a different school, company or place that only shares a word with the answer. If the answer is to decline/not disclose, pick the decline option. Return {"choice": "<option copied exactly>"} or {"choice": null} if nothing is reasonable.`,
+      { temperature: 0 },
+    );
+    return out.choice ? (list.find((o) => o === out.choice) ?? bestOption(out.choice, list)) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Did you work at this company before? Compares the company to every job on your resume. */
+function workedAt(company: string, experiences: TailoredResume["experiences"]): boolean {
+  const c = norm(company).replace(/\b(inc|llc|ltd|corp|corporation|company|co|technologies|labs)\b/g, "").trim();
+  if (!c) return false;
+  return experiences.some((e) => {
+    const o = norm(e.organization || "").replace(/\b(inc|llc|ltd|corp|corporation|company|co|technologies|labs)\b/g, "").trim();
+    return !!o && (o === c || o.startsWith(c + " ") || c.startsWith(o + " "));
+  });
+}
+
+const DECLINE_DEFAULT = "Decline to self-identify";
 
 const MONTHS = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
 /** "Jan. 2027", "January 2027", "2027-01", "01/2027", "2027" → first day of that month, or null. */
@@ -122,7 +197,7 @@ function fromProfile(f: Field, ctx: FillContext): string | boolean | null {
   if (/^(current )?(location|city)\b|where are you (located|based)/.test(l)) return [p.address.city, p.address.region, p.address.country].filter(Boolean).join(", ");
   if (/postal|zip/.test(l)) return p.address.postalCode || null;
   if (/street|address line 1|^address/.test(l)) return p.address.street || null;
-  if (/^(state|province)/.test(l)) return p.address.region || null;
+  if (/^(state|province)|(state|province).*(reside|live|located)|(reside|live) in.*(state|province)/.test(l)) return p.address.region || null;
   if (/^country$|country of residence/.test(l)) return p.address.country || null;
   if (edu) {
     if (/school|university|college|institution/.test(l)) return edu.school;
@@ -132,7 +207,7 @@ function fromProfile(f: Field, ctx: FillContext): string | boolean | null {
     if (/graduat/.test(l) && !/^(are|have|do|will) you/.test(l)) return edu.endDate || null;
   }
   if (/salary|compensation|pay expectation/.test(l)) return p.salaryExpectation || null;
-  if (/how did you (hear|find|learn)|where did you (hear|find)|referral source|^source$/.test(l)) return p.howDidYouHear;
+  if (/how did you (first )?(hear|find|learn|come across)|where did you (first )?(hear|find|learn)|referral source|^source$/.test(l)) return p.howDidYouHear;
   // Work authorization: use the country the question names, otherwise the job's country.
   const named: WorkCountry | null = /\b(canada|canadian)\b/.test(l) ? "Canada" : /united states|\bu\.s\.|\busa\b|\bamerica/.test(l) ? "US" : null; // not bare "us": "require us to sponsor"
   const wa = p.workAuth[named ?? country];
@@ -151,10 +226,16 @@ function fromProfile(f: Field, ctx: FillContext): string | boolean | null {
   }
   if (/relocat/.test(l)) return yn(named || /relocat\w* to/.test(l) ? wa.relocate : p.availability.willingToRelocate);
   if (/(earliest|available to) start|start date|availability date/.test(l)) return p.availability.earliestStart || null;
+  // "Have you ever worked for Robinhood?" / "Are you a previous employee of PayPal?": check the resume.
+  const co = norm(ctx.job.company);
+  if (co && /(worked|employed|employee|intern(ed)?|contractor)\b/.test(l) && /(ever|previous|previously|former|formerly|past|before|currently|any length)/.test(l) && (norm(l).includes(co) || /this company|our company|\bus\b/.test(l)))
+    return yn(workedAt(ctx.job.company, ctx.resume.experiences));
   if (/hispanic|latin[oa]/.test(l)) return p.eeo.hispanicLatino;
-  if (/\bgender\b|\bsex\b/.test(l)) return p.eeo.gender;
-  if (/\brace\b|ethnicity/.test(l)) return p.eeo.race;
-  if (/veteran/.test(l)) return p.eeo.veteran;
+  if (/transgender/.test(l)) return p.eeo.transgender || DECLINE_DEFAULT;
+  if (/sexual orientation|lgbt/.test(l)) return p.eeo.sexualOrientation || DECLINE_DEFAULT;
+  if (/\bgender\b|\bsex\b|how do you identify/.test(l) && !/race|ethnic/.test(l)) return p.eeo.gender;
+  if (/\brace\b|ethnicity|ethnic/.test(l)) return p.eeo.race;
+  if (/veteran|military|armed forces/.test(l)) return p.eeo.veteran;
   if (/disabilit/.test(l)) return p.eeo.disability;
   if (/cover letter/.test(l) && (f.kind === "textarea" || f.kind === "text")) return ctx.coverLetterText ?? null;
   return null;

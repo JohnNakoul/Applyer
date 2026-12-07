@@ -7,7 +7,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { confetti, send, toast, useApi } from "@/components/hooks";
 import { Button, cx, Field, Input, OptionCard, Progress, Select } from "@/components/ui";
 import { AiKeyCard } from "@/components/AiKey";
-import { EducationEditor, ExperienceEditor } from "@/components/ProfileEditors";
+import { EducationEditor, EeoEditor, ExperienceEditor } from "@/components/ProfileEditors";
 import { ApplySection, NotificationsSection, SearchSection, SourcesSection, TailoringSection } from "@/components/SettingsSections";
 import { WorkAuthEditor, workCountries } from "@/components/WorkAuthEditor";
 import { CATALOG, careerMajors, companiesForTracks, MAJORS, mergeMajors } from "@/lib/catalog";
@@ -28,6 +28,7 @@ const ALL_STEPS = [
   "Your degrees",
   "Work experience",
   "Work authorization",
+  "Voluntary questions",
   "What you're looking for",
   "Where to apply",
   "Your companies",
@@ -73,7 +74,9 @@ export default function Setup() {
     const t = setTimeout(() => {
       setProfile({ ...profileData, education: profileData.education.length ? profileData.education : [{ school: "", degree: "", field: "" }] });
       setBank(bankData);
-      setSettings(settingsData);
+      // New accounts start fresh: only jobs posted from today on (you can turn it off on the "looking for" step).
+      const fresh = !settingsData.setupDone && settingsData.search.notBefore === undefined;
+      setSettings(fresh ? { ...settingsData, search: { ...settingsData.search, notBefore: new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" }) } } : settingsData);
       if (settingsData.career.onboarded) {
         setMajorIds(careerMajors(settingsData.career));
         setCustomMajor(settingsData.career.customMajor || "");
@@ -163,7 +166,7 @@ export default function Setup() {
     setBusy(true);
     try {
       const name = STEPS[step];
-      if (name === "About you" || name === "Your degrees" || name === "Work authorization") await send("/api/profile", "PUT", profile);
+      if (name === "About you" || name === "Your degrees" || name === "Work authorization" || name === "Voluntary questions") await send("/api/profile", "PUT", profile);
       if (name === "Work experience") {
         const clean = { ...bank, items: bank.items.filter((i) => i.kind !== "experience" || i.title.trim() || i.organization?.trim()) };
         await send("/api/resume", "PUT", clean);
@@ -357,9 +360,12 @@ export default function Setup() {
           {stepName === "Work authorization" && (
             <StepIntro title="Work authorization" subtitle="Almost every form asks this. Set it for each country you picked; Applyer answers based on where each job is.">
               <WorkAuthEditor value={profile.workAuth} onChange={(w) => up((p) => (p.workAuth = w))} countries={workCountries(settings.search.countries)} />
-              <p className="mt-4 text-[13px] leading-relaxed text-muted">
-                Optional demographic questions (gender, ethnicity, veteran, disability) default to &ldquo;decline to answer&rdquo;. You can change them on your Profile page.
-              </p>
+            </StepIntro>
+          )}
+
+          {stepName === "Voluntary questions" && (
+            <StepIntro title="Voluntary questions" subtitle="Most US forms ask these. Answer once and Applyer picks the matching option on every form, whatever its wording. Declining never affects your application.">
+              <EeoEditor value={profile.eeo} onChange={(v) => up((p) => (p.eeo = v))} />
             </StepIntro>
           )}
 

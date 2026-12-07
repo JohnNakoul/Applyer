@@ -60,6 +60,9 @@ export function ApplySection({ s, up }: Props) {
   );
 }
 
+/** Today in Eastern time, as YYYY-MM-DD. */
+const today = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/New_York" });
+
 /** Level, countries, role keywords, excluded words, posting age, which companies. */
 export function SearchSection({ s, up }: Props) {
   return (
@@ -97,6 +100,23 @@ export function SearchSection({ s, up }: Props) {
               ]}
             />
           </Field>
+        </div>
+        <div>
+          <Toggle
+            checked={!!s.search.notBefore}
+            onChange={(v) => up((x) => (x.search.notBefore = v ? today() : ""))}
+            label="Start fresh"
+            description={
+              s.search.notBefore
+                ? `Only jobs posted on or after ${s.search.notBefore}. Older postings are skipped even if they're within the last ${s.search.postedWithinDays || "few"} days.`
+                : "Off: Applyer also applies to jobs posted before today (within the limit above)."
+            }
+          />
+          {s.search.notBefore && (
+            <div className="mt-3 max-w-[12rem]">
+              <Input type="date" value={s.search.notBefore} max={today()} onChange={(e) => up((x) => (x.search.notBefore = e.target.value || ""))} aria-label="Start date" />
+            </div>
+          )}
         </div>
       </div>
     </>

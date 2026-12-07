@@ -1,6 +1,6 @@
 "use client";
 
-import { Check, Download, ExternalLink, Eye, Inbox, KeyRound, RotateCcw, X } from "lucide-react";
+import { Check, Download, ExternalLink, Eye, Inbox, Puzzle, RotateCcw, X } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { confetti, send, toast, useApi } from "@/components/hooks";
@@ -36,9 +36,9 @@ function Row({ title, sub, children, extra }: { title: string; sub: React.ReactN
 }
 
 export default function NeedsYou() {
-  const { data, reload } = useApi<Row[]>("/api/applications?status=needs_you", { poll: 15000 });
+  const { data, reload } = useApi<Row[]>("/api/applications?status=needs_you", { poll: 30000 });
   const { data: companies, reload: reloadCompanies } = useApi<Company[]>("/api/companies");
-  const { data: notes, reload: reloadNotes } = useApi<Notification[]>("/api/notifications", { poll: 20000 });
+  const { data: notes, reload: reloadNotes } = useApi<Notification[]>("/api/notifications", { poll: 60000 });
   const [busy, setBusy] = useState<string | null>(null);
 
   const act = async (id: number, action: string, msg: string) => {
@@ -78,10 +78,15 @@ export default function NeedsYou() {
 
       <div className="space-y-6">
         {review.length > 0 && (
-          <Card title={`Ready to send (${review.length})`} description="Tailored and waiting for your OK. Approve to send, or open one to edit the resume and cover letter first." padded={false}>
+          <Card title={`Ready to send (${review.length})`} description="Waiting for your OK: ones you asked to check first, and low matches (ATS score below your target). Approve to send, Skip to drop it, or open one to edit first." padded={false}>
             <ul className="divide-y divide-line px-5">
               {review.map((r) => (
-                <Row key={r.id} title={r.title} sub={`${r.company_name}${r.location ? ` · ${r.location}` : ""}`}>
+                <Row
+                  key={r.id}
+                  title={r.title}
+                  sub={`${r.company_name}${r.location ? ` · ${r.location}` : ""}`}
+                  extra={r.error && <p className="mt-2 text-[13px] leading-relaxed text-amber-700 dark:text-amber-400">{r.error}</p>}
+                >
                   <AtsScore score={r.ats_score} label />
                   <IconButton label="Skip" onClick={() => act(r.id, "decline", "Skipped")}>
                     <X className="size-4" />
@@ -136,13 +141,13 @@ export default function NeedsYou() {
           <Card title={`Finish these yourself (${manual.length})`} description="A CAPTCHA, sign-in, email code or unsupported site stopped Applyer. Your tailored resume is ready for each one." padded={false}>
             <ul className="divide-y divide-line px-5">
               {manual.map((r) => {
-                const signIn = /sign in|signed in|Accounts/i.test(r.error || "");
+                const browserOnly = /sign in|signed in|own browser|extension|security check/i.test(r.error || "");
                 return (
                   <Row key={r.id} title={r.title} sub={`${r.company_name} · ${timeAgo(r.updated_at)}`} extra={r.error && <p className="mt-2 text-[13px] leading-relaxed text-amber-700 dark:text-amber-400">{r.error}</p>}>
-                    {signIn && (
-                      <Link href="/accounts">
+                    {browserOnly && (
+                      <Link href="/extension">
                         <Button size="sm" variant="secondary">
-                          <KeyRound className="size-3.5" /> Sign in
+                          <Puzzle className="size-3.5" /> Use the extension
                         </Button>
                       </Link>
                     )}

@@ -3,20 +3,11 @@
 import { Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
-import { Badge, Button, Card, Field, Input, Loading, PageHeader, Select, Textarea, Toggle } from "@/components/ui";
-import { EducationEditor } from "@/components/ProfileEditors";
+import { Badge, Button, Card, Field, Input, Loading, PageHeader, Textarea, Toggle } from "@/components/ui";
+import { EducationEditor, EeoEditor } from "@/components/ProfileEditors";
 import { WorkAuthEditor, workCountries } from "@/components/WorkAuthEditor";
 import type { Profile, Settings } from "@/lib/types";
 
-const DECLINE = "Decline to self-identify";
-const EEO = {
-  gender: [DECLINE, "Male", "Female", "Non-binary"],
-  race: [DECLINE, "Asian", "Black or African American", "Hispanic or Latino", "White", "Native American or Alaska Native", "Native Hawaiian or Other Pacific Islander", "Two or More Races"],
-  hispanicLatino: [DECLINE, "Yes", "No"],
-  veteran: ["I am not a protected veteran", "I identify as one or more of the classifications of protected veteran", DECLINE],
-  disability: ["I do not want to answer", "No, I do not have a disability", "Yes, I have a disability (or previously had a disability)"],
-};
-const opts = (a: string[]) => a.map((v) => ({ value: v, label: v }));
 
 export default function ProfilePage() {
   const { data, setData } = useApi<Profile>("/api/profile");
@@ -113,19 +104,35 @@ export default function ProfilePage() {
           <WorkAuthEditor value={p.workAuth} onChange={(w) => up((x) => (x.workAuth = w))} countries={workCountries(settings?.search.countries)} />
         </Card>
 
-        <Card title="Voluntary self-identification" description="Asked on most US forms. Declining never affects your application.">
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Field label="Gender"><Select value={p.eeo.gender} onChange={(e) => up((x) => (x.eeo.gender = e.target.value))} options={opts(EEO.gender)} /></Field>
-            <Field label="Race / ethnicity"><Select value={p.eeo.race} onChange={(e) => up((x) => (x.eeo.race = e.target.value))} options={opts(EEO.race)} /></Field>
-            <Field label="Hispanic or Latino"><Select value={p.eeo.hispanicLatino} onChange={(e) => up((x) => (x.eeo.hispanicLatino = e.target.value))} options={opts(EEO.hispanicLatino)} /></Field>
-            <Field label="Veteran status"><Select value={p.eeo.veteran} onChange={(e) => up((x) => (x.eeo.veteran = e.target.value))} options={opts(EEO.veteran)} /></Field>
-            <Field label="Disability"><Select value={p.eeo.disability} onChange={(e) => up((x) => (x.eeo.disability = e.target.value))} options={opts(EEO.disability)} /></Field>
-          </div>
+        <Card title="Voluntary self-identification" description="Asked on most US forms (gender, race, veteran, disability, LGBTQ+). Declining never affects your application.">
+          <EeoEditor value={p.eeo} onChange={(v) => up((x) => (x.eeo = v))} />
         </Card>
 
-        <Card title="Account password for job sites" description="Some sites (Workday) need an account for each company. Applyer signs in or creates one with your email and this password.">
-          <div className="max-w-sm">{text("Password", p.accountPassword, (x, v) => (x.accountPassword = v), { type: "password", autoComplete: "new-password" })}</div>
-          <p className="mt-2 text-xs text-muted">Use a password you don&apos;t use anywhere important.</p>
+        <Card
+          title="Job-site sign-ins"
+          description="Workday, Amazon, Oracle and similar sites need an account. The Chrome extension signs in (or creates the account) for you with these, so you never type them again."
+          actions={
+            <Button size="sm" variant="ghost" onClick={() => up((x) => void (x.siteLogins = [...(x.siteLogins || []), { site: "", email: x.email, password: "" }]))}>
+              <Plus className="size-3.5" /> Add a site
+            </Button>
+          }
+        >
+          <div className="space-y-4">
+            <div className="max-w-sm">{text("Default password (every other site)", p.accountPassword, (x, v) => (x.accountPassword = v), { type: "password", autoComplete: "new-password" })}</div>
+            {(p.siteLogins || []).map((l, i) => (
+              <div key={i} className="grid gap-2 sm:grid-cols-[1fr_1fr_1fr_auto]">
+                <Input value={l.site} onChange={(e) => up((x) => (x.siteLogins![i].site = e.target.value))} placeholder="Site, e.g. myworkdayjobs.com" aria-label="Site" />
+                <Input value={l.email} onChange={(e) => up((x) => (x.siteLogins![i].email = e.target.value))} placeholder="Email" aria-label="Email" />
+                <Input type="password" value={l.password} onChange={(e) => up((x) => (x.siteLogins![i].password = e.target.value))} placeholder="Password" aria-label="Password" autoComplete="new-password" />
+                <Button variant="ghost" onClick={() => up((x) => void x.siteLogins!.splice(i, 1))} aria-label="Remove">
+                  <Trash2 className="size-4" />
+                </Button>
+              </div>
+            ))}
+            <p className="text-xs leading-relaxed text-muted">
+              Tip: &ldquo;myworkdayjobs.com&rdquo; covers every Workday company (each one keeps its own account, created with the same email and password). Use a password you don&apos;t use anywhere important. Sites that email a code on every sign-in still need you once.
+            </p>
+          </div>
         </Card>
 
         <Card

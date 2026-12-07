@@ -12,8 +12,9 @@ import { PAGE_TEXT_JS } from "./scan";
  * Flow: click Apply → fill the page → Next → … → Submit. Anything unexpected goes to "Needs you".
  */
 
-const APPLY_RE = /^(apply( now| for this job| to this job| online)?|start (your )?application|i'?m interested|apply on company site)$/i;
-const NEXT_RE = /^(next|continue|save (and|&) continue|save and next|review( application)?|proceed|next step)$/i;
+const APPLY_RE = /^(apply( now| for this job| to this job| for this position| online| manually)?|start (your )?application|i'?m interested|apply on company site|easy apply)/i;
+// "Next", "Continue to step 2", "Save & Continue", "Next: Experience", "Next >"…
+const NEXT_RE = /^(?!continue with)(next|continue|save (and|&) (continue|next)|review( (my |your )?application)?|proceed|go to next)/i;
 const SUBMIT_RE = /^(submit( (my )?application)?|send application|finish|complete application|submit and finish)$/i;
 const LOGIN_URL_RE = /accounts\.google\.com|\/signin|\/sign-in|\/login|\/auth\b|\/oauth|idmsa\.apple\.com|login\.microsoftonline|login\.live\.com|amazon\.com\/ap\/signin|facebook\.com\/login|metacareers\.com\/login/i;
 
@@ -66,8 +67,8 @@ export async function multiStepFlow(
   if (await looksSignedOut(page))
     throw new NeedsHuman(
       opts.portal
-        ? `${site} needs you to be signed in. Open Accounts in Applyer, sign in to ${site} once, then click Retry.`
-        : `${site} asks you to sign in or create an account. Sign in once from Accounts (or apply manually), then Retry.`,
+        ? `${site} needs you to be signed in. The Applyer Chrome extension applies from your own browser, where you stay signed in.`
+        : `${site} asks you to sign in or create an account. The Applyer Chrome extension can do it from your own browser (it uses your saved job-site password), or apply manually.`,
     );
 
   // 2) Fill page by page.
