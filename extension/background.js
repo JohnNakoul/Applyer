@@ -24,7 +24,8 @@ async function api(path, opts = {}) {
     const isJson = (r.headers.get("content-type") || "").includes("json");
     const data = isJson ? await r.json() : await r.arrayBuffer();
     if (!r.ok) return { ok: false, error: (isJson && data.error) || `${r.status} ${r.statusText}` };
-    return { ok: true, data, filename: r.headers.get("x-filename") };
+    const name = r.headers.get("x-filename");
+    return { ok: true, data, filename: name ? decodeURIComponent(name) : null };
   } catch (e) {
     return { ok: false, error: `Can't reach Applyer: ${e}` };
   }

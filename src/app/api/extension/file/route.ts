@@ -6,6 +6,7 @@ import { withUser } from "@/lib/auth";
 import { get, readFile, uid } from "@/lib/db";
 import { renderBrowser } from "@/lib/browser";
 import { renderPdf } from "@/lib/resume/render";
+import { documentName, displayName } from "@/lib/resume/filename";
 import { mainResume } from "@/lib/resume/tailor";
 import { getBank, getProfile, getSettings } from "@/lib/store";
 
@@ -29,8 +30,7 @@ export const GET = withUser(async (req) => {
     const out = path.join(os.tmpdir(), `applyer-main-${uid()}-${Date.now()}.pdf`);
     try {
       await renderPdf(await renderBrowser(), mainResume(bank, s.tailoring), profile, out, s.tailoring.onePage, s.resumeTemplate);
-      const name = `${[profile.firstName, profile.lastName].filter(Boolean).join("-") || "resume"}-Resume.pdf`.replace(/[^\w.-]+/g, "-");
-      return new Response(new Uint8Array(fs.readFileSync(out)), { headers: { "content-type": "application/pdf", "x-filename": name } });
+      return new Response(new Uint8Array(fs.readFileSync(out)), { headers: { "content-type": "application/pdf", "x-filename": encodeURIComponent(await documentName("resume")) } });
     } finally {
       fs.rmSync(out, { force: true });
     }
@@ -40,5 +40,5 @@ export const GET = withUser(async (req) => {
   const rel = kind === "cover" ? app.resume_pdf.replace(/\.pdf$/, "-cover-letter.pdf") : app.resume_pdf;
   const f = await readFile(rel);
   if (!f) return bad("Not found", 404);
-  return new Response(new Uint8Array(f.data), { headers: { "content-type": "application/pdf", "x-filename": path.basename(rel) } });
+  return new Response(new Uint8Array(f.data), { headers: { "content-type": "application/pdf", "x-filename": encodeURIComponent(await displayName(rel)) } });
 });

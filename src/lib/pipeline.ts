@@ -11,6 +11,7 @@ import { mimeOf, relPath, RESUME_DIR, WORK_DIR } from "./paths";
 import { extractKeywords, scoreResume, type JdKeywords } from "./resume/ats";
 import { fontFaceCss } from "./resume/fonts";
 import { renderPdf, resumeHtml, writeLatex } from "./resume/render";
+import { documentName } from "./resume/filename";
 import { mainResume, tailorResume } from "./resume/tailor";
 import { browserDescription, fetchDescription } from "./sources/boards";
 import { discoverJobs } from "./sources/index";
@@ -299,7 +300,7 @@ export async function processApplication(id: number) {
         "review",
         `Ready to send: ${app.title} at ${app.company_name}`,
         `Applyer is about to apply to ${app.title} at ${app.company_name} with the attached resume${score}.\nApprove it, skip it, or edit the resume and cover letter first.`,
-        { link: `${APP_URL}/review/${id}`, applicationId: id, attachments: [{ filename: `${slug(profile.firstName + "-" + profile.lastName)}-resume.pdf`, path: built.pdf }] },
+        { link: `${APP_URL}/review/${id}`, applicationId: id, attachments: [{ filename: await documentName("resume"), path: built.pdf }] },
       );
       await log("info", `#${id}: waiting for your OK.`);
       return;
@@ -317,6 +318,17 @@ export async function processApplication(id: number) {
     }
 
     const clPdf = clText ? await coverLetterPdf(clText, outBase).catch(() => null) : null;
+    // Upload under your own file name ("John_Nakoul_CV.pdf"), not the internal one.
+    const asUploaded = async (file: string | null, kind: "resume" | "cover") => {
+      if (!file) return null;
+      const dir = path.join(WORK_DIR, "upload", `u${uid()}-${id}`);
+      fs.mkdirSync(dir, { recursive: true });
+      const named = path.join(dir, await documentName(kind));
+      fs.copyFileSync(file, named);
+      return named;
+    };
+    const resumeUpload = (await asUploaded(built.pdf, "resume")) ?? built.pdf;
+    const coverUpload = await asUploaded(clPdf, "cover");
 
     const result = await applyToJob(
       app.url,
@@ -324,8 +336,8 @@ export async function processApplication(id: number) {
         profile,
         resume: built.resume,
         job: { title: job.title, company: job.company_name, location: job.location || "", description: job.description || "" },
-        resumePath: built.pdf,
-        coverLetterPath: clPdf ?? undefined,
+        resumePath: resumeUpload,
+        coverLetterPath: coverUpload ?? undefined,
         coverLetterText: clText ?? undefined,
         coverLetterAlways: s.apply.coverLetter === "always",
         prepared: (await freshPrepared(id)) ?? undefined,

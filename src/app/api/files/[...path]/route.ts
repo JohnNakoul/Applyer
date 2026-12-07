@@ -1,7 +1,7 @@
-import path from "node:path";
 import { bad, dynamic } from "@/lib/api";
 import { withUser } from "@/lib/auth";
 import { readFile } from "@/lib/db";
+import { displayName } from "@/lib/resume/filename";
 
 type Ctx = { params: Promise<{ path: string[] }> };
 
@@ -16,7 +16,7 @@ export const GET = withUser<Ctx>(async (req, { params }) => {
   return new Response(new Uint8Array(f.data), {
     headers: {
       "content-type": f.mime,
-      "content-disposition": `${download ? "attachment" : "inline"}; filename="${path.basename(rel)}"`,
+      "content-disposition": `${download ? "attachment" : "inline"}; filename="${encodeURIComponent(await displayName(rel)).replace(/%20/g, " ")}"`,
       "cache-control": "private, max-age=300",
     },
   });
