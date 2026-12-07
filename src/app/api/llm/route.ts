@@ -33,7 +33,11 @@ export const POST = withUser(async (req) => {
           await chat([{ role: "user", content: 'Reply with exactly: "ok"' }], { llm: { provider: t.provider, apiKey: t.apiKey, model: t.model, baseURL: t.baseURL }, temperature: 0 });
           return { provider: t.provider, model: t.model, ok: true, ms: Date.now() - started };
         } catch (e) {
-          return { provider: t.provider, model: t.model, ok: false, ms: Date.now() - started, error: friendlyAiError(String(e instanceof Error ? e.message : e)).slice(0, 160) };
+          // The model may have been retired: list what this key can use, to pick a replacement (*_MODEL variable).
+          const available = /\b404\b|does not exist|not found/i.test(String(e))
+            ? await listModels({ provider: t.provider, apiKey: t.apiKey, model: t.model, baseURL: t.baseURL }).catch(() => [])
+            : undefined;
+          return { provider: t.provider, model: t.model, ok: false, ms: Date.now() - started, error: friendlyAiError(String(e instanceof Error ? e.message : e)).slice(0, 160), available };
         }
       }),
     );
