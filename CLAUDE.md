@@ -17,7 +17,8 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
 
 1. **Onboarding**
    - First-launch step-by-step setup at `/setup`. `settings.setupDone` gates the app; the Shell redirects to `/setup` until it's true.
-   - Step order: Welcome → Connect AI (only if there's no shared key) → **Your resume** (the AI reads it to pre-fill the next steps) → About you → Your studies (several degrees) → Work experience (saved as resume-bank `experience` items) → What you want → Where to apply → Your companies → Work authorization → How to apply → All set.
+   - Step order: Welcome → Connect AI (user's own Gemini key; skippable if a shared key exists) → **Your resume** (the AI reads it, including hidden PDF link URLs, to pre-fill the next steps) → About you → Your studies (several degrees) → Work experience (saved as resume-bank `experience` items) → Work authorization → What you're looking for → Where to apply → Your companies → Where to look → Resume tailoring (+ cover letters) → Resume look (template) → How to apply → Notifications (only if the site has email) → All set.
+   - **Every option on the Settings page appears in setup.** Both use the same components in `src/components/SettingsSections.tsx`; add new settings there so they show up in both places. Setup saves with `forSave()` (leaves out `resumeTemplate`, `coverLetterTailoring`, `llm`, which other components save themselves) so it never writes stale copies.
    - Majors → track ("big tech", "special field", "everything") → a company list per major that the user can edit. Data lives in `src/lib/catalog.ts` (11 majors, about 241 companies).
    - Job types (intern / new grad / …) and countries (US, Canada, Remote).
 2. **Profile**
@@ -49,7 +50,10 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
 ## 2. Owner's decisions (don't re-ask, don't undo)
 
 - The project is a website only and must work well on mobile.
-- Free hosting only. Every account uses the owner's single `GEMINI_API_KEY`.
+- Free hosting only. **Each user brings their own free Gemini key** (setup step and Settings → AI, with step-by-step instructions and a direct link to https://aistudio.google.com/apikey). The site's `GEMINI_API_KEY` is only a fallback for users without one (`applyServerOverrides`: own key wins).
+- **Data retention** (`worker/cleanup.ts`, runs at the start of each worker run): filtered jobs, screenshots and previews after 1 day; activity logs after 7 days; read notifications after 30 days. Applications and the exact resume/cover letter they used are kept forever. Discovery skips postings already in the DB at the user's previous search (same settings fingerprint), so cleaned-up filtered jobs don't come back.
+- **Scale target ~100 users:** job sources are fetched once per worker run and shared across users (`shared()` in `sources/index.ts`); the worker can run as parallel shards (Actions variable `WORKER_SHARDS`, e.g. `[0,1,2,3]`; each serves `user_id % shards`); polling pauses in hidden tabs; `/api/status` is one query. "Working…" is per user (`user_kv.workingSince`).
+- **Public repo:** GitHub Actions logs are public, so `log()` doesn't print user activity there (only to the DB). Never print user data from the worker.
 - The owner said to ignore job sites' terms of service. **But don't build CAPTCHA solving or bot-detection evasion.** Those cases go to "Needs you" or the extension instead.
 - The owner removed the no-ai-slop skill and asked for a clean, smooth, mobile-ready UI.
 - School / degree / field inputs are `Combobox` (pick from `src/lib/education.ts` or type anything). Shared editors live in `src/components/ProfileEditors.tsx`.
