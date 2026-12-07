@@ -47,7 +47,12 @@ export async function send<T = unknown>(url: string, method: "POST" | "PUT" | "D
   });
   if (r.status === 401 && typeof window !== "undefined") location.href = "/login";
   const j = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error((j as { error?: string }).error || r.statusText);
+  if (!r.ok) {
+    const msg = (j as { error?: string }).error;
+    if (msg) throw new Error(msg);
+    if (r.status === 504) throw new Error("That took too long and the server stopped waiting. Try again.");
+    throw new Error(`Something went wrong (${r.status}${r.statusText ? ` ${r.statusText}` : ""}). Try again.`);
+  }
   return j as T;
 }
 

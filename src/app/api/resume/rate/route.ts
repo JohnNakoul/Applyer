@@ -5,7 +5,7 @@ import { applyFixes, rateResume, reviseWithInstruction, type RateFix, type RateR
 import type { SkillGroup } from "@/lib/types";
 import { getBank, getProfile, getSettings, saveBank } from "@/lib/store";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export const GET = withUser(async () => {
   await dynamic();

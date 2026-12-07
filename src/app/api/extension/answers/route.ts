@@ -6,7 +6,7 @@ import { get, uid } from "@/lib/db";
 import { getProfile, getSettings } from "@/lib/store";
 import type { Application, Job } from "@/lib/types";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 /**
  * The extension sends the fields it found on a page; this returns what to put in each one

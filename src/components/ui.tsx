@@ -1,8 +1,8 @@
 "use client";
 
-import { Check, Loader2, X } from "lucide-react";
+import { Check, ChevronDown, Loader2, X } from "lucide-react";
 import type React from "react";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 
 export const cx = (...c: (string | false | null | undefined)[]) => c.filter(Boolean).join(" ");
 
@@ -111,6 +111,78 @@ const fieldCls =
 export function Input(props: React.InputHTMLAttributes<HTMLInputElement>) {
   return <input {...props} className={cx(fieldCls, "h-10", props.className)} />;
 }
+/**
+ * A text field with a dropdown of suggestions. Typing filters the list; anything typed is kept even if it isn't listed.
+ */
+export function Combobox({ value, onChange, options, placeholder, className }: { value: string; onChange: (v: string) => void; options: string[]; placeholder?: string; className?: string }) {
+  const [open, setOpen] = useState(false);
+  const [active, setActive] = useState(0);
+  const listId = useId();
+  const q = value.trim().toLowerCase();
+  const exact = options.some((o) => o.toLowerCase() === q);
+  // Show everything when the field is empty or already holds a listed value; otherwise filter by what's typed.
+  const shown = (q && !exact ? options.filter((o) => o.toLowerCase().includes(q)) : options).slice(0, 60);
+  const pick = (v: string) => {
+    onChange(v);
+    setOpen(false);
+  };
+  return (
+    <div className={cx("relative", className)}>
+      <input
+        value={value}
+        placeholder={placeholder}
+        autoComplete="off"
+        role="combobox"
+        aria-expanded={open}
+        aria-controls={listId}
+        onChange={(e) => (onChange(e.target.value), setOpen(true), setActive(0))}
+        onFocus={() => setOpen(true)}
+        onBlur={() => setOpen(false)}
+        onKeyDown={(e) => {
+          if (e.key === "ArrowDown") {
+            e.preventDefault();
+            setOpen(true);
+            setActive((a) => Math.min(a + 1, shown.length - 1));
+          } else if (e.key === "ArrowUp") {
+            e.preventDefault();
+            setActive((a) => Math.max(a - 1, 0));
+          } else if (e.key === "Enter" && open && shown[active] && q && !exact) {
+            e.preventDefault();
+            pick(shown[active]);
+          } else if (e.key === "Escape") setOpen(false);
+        }}
+        className={cx(fieldCls, "h-10 pr-9")}
+      />
+      <button
+        type="button"
+        tabIndex={-1}
+        aria-label="Show options"
+        onMouseDown={(e) => (e.preventDefault(), setOpen((o) => !o))}
+        className="absolute inset-y-0 right-0 flex w-9 items-center justify-center text-faint hover:text-ink"
+      >
+        <ChevronDown className={cx("size-4 transition-transform", open && "rotate-180")} />
+      </button>
+      {open && shown.length > 0 && (
+        <ul id={listId} role="listbox" className="absolute inset-x-0 top-full z-30 mt-1 max-h-60 overflow-y-auto rounded-xl border border-line bg-surface p-1 shadow-lg">
+          {shown.map((o, i) => (
+            <li
+              key={o}
+              role="option"
+              aria-selected={o === value}
+              onMouseDown={(e) => (e.preventDefault(), pick(o))}
+              onMouseEnter={() => setActive(i)}
+              className={cx("flex cursor-pointer items-center justify-between gap-2 rounded-lg px-3 py-2 text-sm", i === active ? "bg-subtle" : "", o === value && "font-medium")}
+            >
+              {o}
+              {o === value && <Check className="size-3.5 shrink-0 text-accent" />}
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
 export function Textarea(props: React.TextareaHTMLAttributes<HTMLTextAreaElement>) {
   return <textarea {...props} className={cx(fieldCls, "min-h-24 py-2.5 leading-relaxed", props.className)} />;
 }

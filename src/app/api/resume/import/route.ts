@@ -1,11 +1,14 @@
 import path from "node:path";
 import { bad, json } from "@/lib/api";
 import { withUser } from "@/lib/auth";
+import { log } from "@/lib/db";
+import { friendlyAiError } from "@/lib/llm";
 import { extractItems, extractText, structureResume } from "@/lib/resume/import";
 import { getBank, getProfile, saveBank, saveProfile } from "@/lib/store";
 
 /** mode=replace: import a full resume as the new bank. mode=append: add experiences/projects from a file or pasted text. */
-export const maxDuration = 60;
+// The AI can be slow (or rate-limited and retrying), so allow more than the default.
+export const maxDuration = 300;
 
 export const POST = withUser(async (req) => {
   const form = await req.formData();
@@ -31,7 +34,7 @@ export const POST = withUser(async (req) => {
       return json({ added: items.length, bank });
     }
 
-    const bank = await structureResume(text, filename, format);
+    const { bank, contact } = await structureResume(text, filename, format);
     const cur = await getBank();
     // Keep extra (non-main) items the user already added.
     bank.items.push(...cur.items.filter((i) => !i.onMainResume));
@@ -42,8 +45,10 @@ export const POST = withUser(async (req) => {
       p.education = bank.education;
       await saveProfile(p);
     }
-    return json({ bank });
+    return json({ bank, contact });
   } catch (e) {
-    return bad(e instanceof Error ? e.message : String(e), 500);
+    const msg = e instanceof Error ? e.message : String(e);
+    await log("error", `Resume import failed: ${msg}`).catch(() => {});
+    return bad(friendlyAiError(msg), 500);
   }
 });

@@ -6,15 +6,18 @@ import type React from "react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { confetti, send, toast, useApi } from "@/components/hooks";
 import { Button, Chip, cx, Field, Input, OptionCard, Progress, Select, TagInput, Toggle } from "@/components/ui";
+import { EducationEditor, ExperienceEditor } from "@/components/ProfileEditors";
 import { WorkAuthEditor, workCountries } from "@/components/WorkAuthEditor";
 import { CATALOG, companiesForTracks, MAJORS } from "@/lib/catalog";
-import type { Profile, ResumeBank, Settings } from "@/lib/types";
+import type { ResumeContact } from "@/lib/resume/import";
+import type { Profile, ResumeBank, ResumeItem, Settings } from "@/lib/types";
 
 type JobType = Settings["search"]["jobTypes"][number];
 type Country = Settings["search"]["countries"][number];
 type ResumeChoice = "upload" | "build" | "later";
 
-const ALL_STEPS = ["Welcome", "About you", "Your studies", "What you want", "Where to apply", "Your companies", "Connect AI", "Your resume", "Work authorization", "How to apply", "All set"] as const;
+// The resume comes early so it can fill in the steps after it (contact, studies, experience).
+const ALL_STEPS = ["Welcome", "Connect AI", "Your resume", "About you", "Your studies", "Work experience", "What you want", "Where to apply", "Your companies", "Work authorization", "How to apply", "All set"] as const;
 const AUTO = new Set(["greenhouse", "lever", "ashby", "workday"]);
 const toggle = <T,>(list: T[], v: T) => (list.includes(v) ? list.filter((x) => x !== v) : [...list, v]);
 
@@ -22,6 +25,8 @@ export default function Setup() {
   const router = useRouter();
   const { data: profileData } = useApi<Profile>("/api/profile");
   const { data: settingsData } = useApi<Settings>("/api/settings");
+  const { data: bankData } = useApi<ResumeBank>("/api/resume");
+  const [bank, setBank] = useState<ResumeBank | null>(null);
   const [step, setStep] = useState(0);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [settings, setSettings] = useState<Settings | null>(null);
@@ -41,9 +46,10 @@ export default function Setup() {
   // Load what already exists (re-running setup keeps your answers).
   const [loaded, setLoaded] = useState(false);
   useEffect(() => {
-    if (loaded || !profileData || !settingsData) return;
+    if (loaded || !profileData || !settingsData || !bankData) return;
     const t = setTimeout(() => {
       setProfile({ ...profileData, education: profileData.education.length ? profileData.education : [{ school: "", degree: "", field: "" }] });
+      setBank(bankData);
       setSettings(settingsData);
       if (settingsData.career.onboarded) {
         setMajorId(settingsData.career.major);
@@ -57,7 +63,7 @@ export default function Setup() {
       setLoaded(true);
     }, 0);
     return () => clearTimeout(t);
-  }, [profileData, settingsData, loaded]);
+  }, [profileData, settingsData, bankData, loaded]);
 
   const major = MAJORS.find((m) => m.id === majorId)!;
   // The AI step only appears when the site doesn't provide a shared key.
@@ -65,7 +71,7 @@ export default function Setup() {
   const trackCompanies = useMemo(() => companiesForTracks(major, tracks.includes("everything") ? major.tracks.map((t) => t.id) : tracks), [major, tracks]);
   const chosenCompanies = companies ?? trackCompanies;
 
-  if (!profile || !settings) {
+  if (!profile || !settings || !bank) {
     return (
       <div className="flex min-h-dvh items-center justify-center text-muted">
         <Loader2 className="size-5 animate-spin" />
@@ -83,14 +89,35 @@ export default function Setup() {
     fn(c);
     setSettings(c);
   };
-  const edu = profile.education[0];
+  const experiences = bank.items.filter((i) => i.kind === "experience");
+  const setExperiences = (list: ResumeItem[]) => setBank({ ...bank, items: [...list, ...bank.items.filter((i) => i.kind !== "experience")] });
+
+  // Fill the profile from what the resume says, without overwriting anything already typed.
+  const applyResume = (b: ResumeBank, c: ResumeContact) => {
+    setBank(b);
+    up((p) => {
+      const fill = (cur: string | undefined, v: string | undefined) => (cur && cur.trim() ? cur : v?.trim() || cur || "");
+      p.firstName = fill(p.firstName, c.firstName);
+      p.lastName = fill(p.lastName, c.lastName);
+      p.email = fill(p.email, c.email);
+      p.phone = fill(p.phone, c.phone);
+      p.address.city = fill(p.address.city, c.city);
+      p.address.region = fill(p.address.region, c.region);
+      p.address.country = fill(p.address.country, c.country);
+      p.links.linkedin = fill(p.links.linkedin, c.linkedin);
+      p.links.github = fill(p.links.github, c.github);
+      p.links.portfolio = fill(p.links.portfolio, c.portfolio);
+      const noEducationYet = !p.education.some((e) => e.school.trim());
+      if (noEducationYet && b.education.length) p.education = b.education;
+    });
+  };
 
   const canContinue = (() => {
     switch (STEPS[step]) {
       case "About you":
         return !!(profile.firstName.trim() && profile.lastName.trim() && /@/.test(profile.email) && profile.phone.trim());
       case "Your studies":
-        return (majorId !== "other" || customMajor.trim().length > 1) && !!edu?.school.trim();
+        return (majorId !== "other" || customMajor.trim().length > 1) && profile.education.some((e) => e.school.trim());
       case "What you want":
         return jobTypes.length > 0 && countries.length > 0 && keywords.length > 0;
       case "Where to apply":
@@ -110,6 +137,11 @@ export default function Setup() {
     try {
       const name = STEPS[step];
       if (name === "About you" || name === "Your studies" || name === "Work authorization") await send("/api/profile", "PUT", profile);
+      if (name === "Work experience") {
+        const clean = { ...bank, items: bank.items.filter((i) => i.kind !== "experience" || i.title.trim() || i.organization?.trim()) };
+        await send("/api/resume", "PUT", clean);
+        setBank(clean);
+      }
       if (name === "Your companies")
         await send("/api/career", "POST", { major: majorId, customMajor, tracks, jobTypes, roleKeywords: keywords, countries, companies: chosenCompanies });
       if (name === "How to apply") {
@@ -151,7 +183,7 @@ export default function Setup() {
         </div>
       </header>
 
-      <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-36 pt-8 md:pt-12">
+      <main className="mx-auto w-full max-w-2xl flex-1 px-5 pb-28 pt-6 md:pt-8">
         <div key={step} className="fade-up">
           {stepName === "Welcome" && <Welcome />}
 
@@ -194,13 +226,16 @@ export default function Setup() {
                   <Input value={customMajor} onChange={(e) => setCustomMajor(e.target.value)} placeholder="e.g. Architecture, Psychology, Nursing" />
                 </Field>
               )}
-              <div className="mt-8 grid gap-4 sm:grid-cols-2">
-                <Field label="School" className="sm:col-span-2"><Input value={edu.school} onChange={(e) => up((p) => (p.education[0].school = e.target.value))} placeholder="University of Toronto" /></Field>
-                <Field label="Degree"><Input value={edu.degree} onChange={(e) => up((p) => (p.education[0].degree = e.target.value))} placeholder="Bachelor of Science" /></Field>
-                <Field label="Field of study"><Input value={edu.field} onChange={(e) => up((p) => (p.education[0].field = e.target.value))} placeholder="Computer Science" /></Field>
-                <Field label="Expected graduation"><Input value={edu.endDate || ""} onChange={(e) => up((p) => (p.education[0].endDate = e.target.value))} placeholder="May 2027" /></Field>
-                <Field label="GPA" hint="Optional"><Input value={edu.gpa || ""} onChange={(e) => up((p) => (p.education[0].gpa = e.target.value))} placeholder="3.7/4.0" /></Field>
-              </div>
+              <SubLabel className="mt-8">Your degrees</SubLabel>
+              <p className="-mt-1.5 mb-3 text-[13px] text-muted">Add each one, e.g. your bachelor&apos;s and your master&apos;s. Pick from the list or type your own.</p>
+              <EducationEditor value={profile.education} onChange={(list) => up((p) => (p.education = list))} />
+            </StepIntro>
+          )}
+
+          {stepName === "Work experience" && (
+            <StepIntro title="Work experience" subtitle="Jobs, internships and co-ops. Application forms that ask for your experience get these, and your resume is tailored from them.">
+              <ExperienceEditor value={experiences} onChange={setExperiences} />
+              {!experiences.length && <p className="mt-3 text-[13px] text-muted">No experience yet? That&apos;s fine. Continue, and add projects on the Resume page later.</p>}
             </StepIntro>
           )}
 
@@ -253,7 +288,7 @@ export default function Setup() {
               choice={resumeChoice}
               setChoice={setResumeChoice}
               done={resumeDone}
-              onImported={(summary) => setResumeDone(summary)}
+              onImported={(summary, b, c) => (setResumeDone(summary), applyResume(b, c))}
             />
           )}
 
@@ -385,15 +420,15 @@ function Welcome() {
     ["Applies for you", "Fills out the application forms, or asks you first. Anything it can't finish lands in one inbox for you."],
   ];
   return (
-    <div className="pt-2 md:pt-6">
-      <div className="flex size-14 items-center justify-center rounded-3xl bg-ink text-bg">
-        <Sparkles className="size-6" />
+    <div>
+      <div className="flex size-11 items-center justify-center rounded-2xl bg-ink text-bg">
+        <Sparkles className="size-5" />
       </div>
-      <h1 className="mt-6 text-3xl font-semibold leading-tight tracking-tight md:text-4xl">Welcome to Applyer</h1>
-      <p className="mt-3 text-[15px] leading-relaxed text-muted">Let&apos;s set up your account. It takes about five minutes, and you can change anything later.</p>
-      <div className="mt-8 space-y-3">
+      <h1 className="mt-4 text-3xl font-semibold leading-tight tracking-tight">Welcome to Applyer</h1>
+      <p className="mt-2 text-[15px] leading-relaxed text-muted">Let&apos;s set up your account. It takes about five minutes, and you can change anything later.</p>
+      <div className="mt-5 space-y-2.5">
         {points.map(([t, d], i) => (
-          <div key={t} className="flex gap-4 rounded-2xl border border-line bg-surface p-4">
+          <div key={t} className="flex gap-3.5 rounded-2xl border border-line bg-surface px-4 py-3">
             <span className="flex size-7 shrink-0 items-center justify-center rounded-full bg-accent-soft text-[13px] font-semibold text-accent-ink">{i + 1}</span>
             <div>
               <div className="text-sm font-semibold">{t}</div>
@@ -530,7 +565,19 @@ function AiStep({ settings, apiKey, setApiKey, ok, setOk, onSaved }: { settings:
   );
 }
 
-function ResumeStep({ aiOk, choice, setChoice, done, onImported }: { aiOk: boolean; choice: ResumeChoice; setChoice: (c: ResumeChoice) => void; done: string | null; onImported: (summary: string) => void }) {
+function ResumeStep({
+  aiOk,
+  choice,
+  setChoice,
+  done,
+  onImported,
+}: {
+  aiOk: boolean;
+  choice: ResumeChoice;
+  setChoice: (c: ResumeChoice) => void;
+  done: string | null;
+  onImported: (summary: string, bank: ResumeBank, contact: ResumeContact) => void;
+}) {
   const fileRef = useRef<HTMLInputElement>(null);
   const [busy, setBusy] = useState(false);
   const upload = async (f: File) => {
@@ -539,10 +586,14 @@ function ResumeStep({ aiOk, choice, setChoice, done, onImported }: { aiOk: boole
     fd.set("file", f);
     setBusy(true);
     try {
-      const r = await send<{ bank: ResumeBank }>("/api/resume/import", "POST", fd);
+      const r = await send<{ bank: ResumeBank; contact: ResumeContact }>("/api/resume/import", "POST", fd);
       const exp = r.bank.items.filter((i) => i.kind === "experience").length;
       const proj = r.bank.items.filter((i) => i.kind === "project").length;
-      onImported(`Read ${f.name}: ${exp} experience${exp === 1 ? "" : "s"}, ${proj} project${proj === 1 ? "" : "s"}, ${r.bank.skills.reduce((n, g) => n + g.items.length, 0)} skills.`);
+      onImported(
+        `Read ${f.name}: ${exp} experience${exp === 1 ? "" : "s"}, ${proj} project${proj === 1 ? "" : "s"}, ${r.bank.education.length} degree${r.bank.education.length === 1 ? "" : "s"}. The next steps are filled in from it; check them as you go.`,
+        r.bank,
+        r.contact || {},
+      );
     } catch (e) {
       toast(String(e instanceof Error ? e.message : e), "error");
     } finally {
@@ -550,11 +601,11 @@ function ResumeStep({ aiOk, choice, setChoice, done, onImported }: { aiOk: boole
     }
   };
   return (
-    <StepIntro title="Your resume" subtitle="Applyer tailors this resume for every job. You can add extra projects and experiences later for it to swap in.">
+    <StepIntro title="Start with your resume" subtitle="Applyer reads it to fill in the next steps for you (contact, studies, work experience), then tailors it for every job.">
       <div className="grid gap-2.5">
         <OptionCard on={choice === "upload"} onClick={() => setChoice("upload")} icon={<FileUp className="size-5 text-muted" />} title="I have a resume" description="PDF, Word, or the .tex file from Overleaf." />
         <OptionCard on={choice === "build"} onClick={() => setChoice("build")} icon={<Hammer className="size-5 text-muted" />} title="Build one with me" description="Answer a few questions and Applyer writes a clean one-page resume (Jake's Resume format) right after setup." />
-        <OptionCard on={choice === "later"} onClick={() => setChoice("later")} title="I'll do it later" description="You can add it from the Resume page." />
+        <OptionCard on={choice === "later"} onClick={() => setChoice("later")} title="I'll do it later" description="Fill in the next steps by hand. You can add a resume from the Resume page." />
       </div>
       {choice !== "later" && !aiOk && (
         <p className="mt-5 rounded-2xl bg-amber-500/10 p-4 text-[13px] leading-relaxed text-amber-800 dark:text-amber-300">

@@ -10,7 +10,7 @@ import { renderPdf, writeLatex } from "@/lib/resume/render";
 import { getProfile, getSettings } from "@/lib/store";
 import type { Application, AtsReport, Job, TailoredResume } from "@/lib/types";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 type Ctx = { params: Promise<{ id: string }> };
 
 export const GET = withUser<Ctx>(async (_req, { params }) => {

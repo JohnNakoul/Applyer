@@ -37,8 +37,23 @@ const ITEM_SCHEMA = `{
 
 const uid = () => Math.random().toString(36).slice(2, 10);
 
-export async function structureResume(text: string, filename: string, format: string): Promise<ResumeBank> {
+/** Contact details read from the resume header, used to pre-fill the profile during setup. */
+export type ResumeContact = {
+  firstName?: string;
+  lastName?: string;
+  email?: string;
+  phone?: string;
+  city?: string;
+  region?: string;
+  country?: string;
+  linkedin?: string;
+  github?: string;
+  portfolio?: string;
+};
+
+export async function structureResume(text: string, filename: string, format: string): Promise<{ bank: ResumeBank; contact: ResumeContact }> {
   type Out = {
+    contact?: ResumeContact;
     summary?: string;
     items: Omit<ResumeItem, "id">[];
     skills: { name: string; items: string[] }[];
@@ -49,10 +64,11 @@ export async function structureResume(text: string, filename: string, format: st
     `You convert resumes (which may be LaTeX source, PDF text or Word text) into structured JSON. Copy content verbatim; never invent anything. Strip LaTeX commands but keep their text.`,
     `Convert this resume into JSON with this shape:
 {
+  "contact": { "firstName": string, "lastName": string, "email": string, "phone": string, "city": string, "region": string, "country": string, "linkedin": string, "github": string, "portfolio": string },   // "" when not on the resume; region = state/province; infer country from the city/region if obvious
   "summary": string | null,
   "items": [ ${ITEM_SCHEMA} ],
   "skills": [ { "name": "Languages" | "Frameworks" | "Developer Tools" | ..., "items": string[] } ],
-  "education": [ { "school": string, "degree": string, "field": string, "gpa": string, "startDate": string, "endDate": string, "location": string } ],
+  "education": [ { "school": string, "degree": string, "field": string, "gpa": string, "startDate": string, "endDate": string, "location": string } ],   // one entry per degree; "degree" is the degree name only (e.g. "Bachelor of Engineering"), "field" the major (e.g. "Software Engineering")
   "extras": [ { "heading": string, "lines": string[] } ]   // awards, certifications, leadership, etc.
 }
 
@@ -61,7 +77,7 @@ RESUME (${format}):
 ${text.slice(0, 30000)}
 """`,
   );
-  return {
+  const bank: ResumeBank = {
     summary: out.summary || undefined,
     items: (out.items || []).map((i) => ({ ...i, id: uid(), bullets: i.bullets || [], technologies: i.technologies || [], onMainResume: true })),
     skills: out.skills || [],
@@ -69,6 +85,7 @@ ${text.slice(0, 30000)}
     extras: out.extras || [],
     source: { filename, format, importedAt: new Date().toISOString() },
   };
+  return { bank, contact: out.contact || {} };
 }
 
 /** Pull extra experiences/projects out of any document (a list, an old resume, notes...). */

@@ -4,6 +4,7 @@ import { Plus, Save, Sparkles, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { send, toast, useApi } from "@/components/hooks";
 import { Badge, Button, Card, Field, Input, Loading, PageHeader, Select, Textarea, Toggle } from "@/components/ui";
+import { EducationEditor } from "@/components/ProfileEditors";
 import { WorkAuthEditor, workCountries } from "@/components/WorkAuthEditor";
 import type { Profile, Settings } from "@/lib/types";
 
@@ -86,31 +87,8 @@ export default function ProfilePage() {
           </div>
         </Card>
 
-        <Card
-          title="Education"
-          actions={
-            <Button size="sm" variant="ghost" onClick={() => up((x) => void x.education.push({ school: "", degree: "", field: "" }))}>
-              <Plus className="size-3.5" /> Add
-            </Button>
-          }
-        >
-          <div className="space-y-6">
-            {p.education.map((e, i) => (
-              <div key={i} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
-                {text("School", e.school, (x, v) => (x.education[i].school = v))}
-                {text("Degree", e.degree, (x, v) => (x.education[i].degree = v))}
-                {text("Field of study", e.field, (x, v) => (x.education[i].field = v))}
-                {text("GPA", e.gpa, (x, v) => (x.education[i].gpa = v))}
-                {text("Start", e.startDate, (x, v) => (x.education[i].startDate = v))}
-                <div className="flex items-end gap-2">
-                  <div className="flex-1">{text("Graduation", e.endDate, (x, v) => (x.education[i].endDate = v))}</div>
-                  <Button variant="ghost" onClick={() => up((x) => void x.education.splice(i, 1))} aria-label="Remove">
-                    <Trash2 className="size-4" />
-                  </Button>
-                </div>
-              </div>
-            ))}
-          </div>
+        <Card title="Education" description="Every degree you have or are working on. Pick from the lists or type your own.">
+          <EducationEditor value={p.education} onChange={(list) => up((x) => (x.education = list))} />
         </Card>
 
         <div className="grid gap-5 lg:grid-cols-2">

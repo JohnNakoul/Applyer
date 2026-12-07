@@ -4,10 +4,12 @@ import { ArrowLeft, ArrowRight, Download, FileCode2, HelpCircle, Plus, Sparkles,
 import Link from "next/link";
 import { useEffect, useState } from "react";
 import { confetti, send, toast, useApi } from "@/components/hooks";
+import { EducationEditor } from "@/components/ProfileEditors";
+import { TemplatePicker } from "@/components/TemplatePicker";
 import { Button, Card, cx, Field, Input, TagInput, Textarea } from "@/components/ui";
 import type { Education, Profile, ResumeBank, ResumeItem, SkillGroup } from "@/lib/types";
 
-const STEPS = ["About you", "Education", "Experience", "Projects", "Skills & extras", "Your resume"];
+const STEPS = ["Template", "About you", "Education", "Experience", "Projects", "Skills & extras", "Your resume"];
 const uid = () => Math.random().toString(36).slice(2, 10);
 
 type Draft = ResumeItem & { description?: string; followUps?: string[] };
@@ -213,7 +215,7 @@ export default function BuildResume() {
         </div>
       </div>
       <p className="-mt-3 mb-6 max-w-2xl text-sm text-muted">
-        Uses the layout of Jake&apos;s Resume, the one-page LaTeX template most tech recruiters know. You get a PDF and the .tex file for Overleaf.
+        Pick a template, answer a few questions, and Applyer writes a one-page resume with you. You get a PDF, plus a .tex file for Overleaf.
       </p>
 
       <div className="mb-6 flex gap-2">
@@ -227,6 +229,14 @@ export default function BuildResume() {
 
       <Card className="fade-up" key={step}>
         {step === 0 && (
+          <div>
+            <div className="mb-1 text-[15px] font-semibold">Pick a look</div>
+            <p className="mb-4 text-sm text-muted">This is how your resume will look. You can switch any time on the Resume page; the content stays the same.</p>
+            <TemplatePicker />
+          </div>
+        )}
+
+        {step === 1 && (
           <div className="grid gap-4 md:grid-cols-3">
             <Field label="First name"><Input value={profile.firstName} onChange={(e) => setP((p) => (p.firstName = e.target.value))} /></Field>
             <Field label="Last name"><Input value={profile.lastName} onChange={(e) => setP((p) => (p.lastName = e.target.value))} /></Field>
@@ -240,29 +250,12 @@ export default function BuildResume() {
           </div>
         )}
 
-        {step === 1 && (
-          <div className="space-y-5">
-            {education.map((e, i) => (
-              <div key={i} className="grid gap-3 md:grid-cols-6">
-                <Field label="School" className="md:col-span-2"><Input value={e.school} onChange={(ev) => setEducation((l) => l.map((x, j) => (j === i ? { ...x, school: ev.target.value } : x)))} placeholder="University of Waterloo" /></Field>
-                <Field label="Degree"><Input value={e.degree} onChange={(ev) => setEducation((l) => l.map((x, j) => (j === i ? { ...x, degree: ev.target.value } : x)))} placeholder="Bachelor of Science" /></Field>
-                <Field label="Field"><Input value={e.field} onChange={(ev) => setEducation((l) => l.map((x, j) => (j === i ? { ...x, field: ev.target.value } : x)))} placeholder="Computer Science" /></Field>
-                <Field label="GPA (optional)"><Input value={e.gpa || ""} onChange={(ev) => setEducation((l) => l.map((x, j) => (j === i ? { ...x, gpa: ev.target.value } : x)))} placeholder="3.7/4.0" /></Field>
-                <Field label="Graduation"><Input value={e.endDate || ""} onChange={(ev) => setEducation((l) => l.map((x, j) => (j === i ? { ...x, endDate: ev.target.value } : x)))} placeholder="May 2027" /></Field>
-                <Field label="Start"><Input value={e.startDate || ""} onChange={(ev) => setEducation((l) => l.map((x, j) => (j === i ? { ...x, startDate: ev.target.value } : x)))} placeholder="Sep 2023" /></Field>
-                <Field label="Location"><Input value={e.location || ""} onChange={(ev) => setEducation((l) => l.map((x, j) => (j === i ? { ...x, location: ev.target.value } : x)))} placeholder="Waterloo, ON" /></Field>
-              </div>
-            ))}
-            <Button variant="secondary" onClick={() => setEducation((l) => [...l, { school: "", degree: "", field: "" }])}>
-              <Plus className="size-4" /> Add school
-            </Button>
-          </div>
-        )}
+        {step === 2 && <EducationEditor value={education} onChange={setEducation} />}
 
-        {step === 2 && itemEditor("experience")}
-        {step === 3 && itemEditor("project")}
+        {step === 3 && itemEditor("experience")}
+        {step === 4 && itemEditor("project")}
 
-        {step === 4 && (
+        {step === 5 && (
           <div className="space-y-6">
             <div>
               <Field label="Any other skills not mentioned above?" hint="Languages, tools, certifications. Comma separated.">
@@ -296,7 +289,7 @@ export default function BuildResume() {
           </div>
         )}
 
-        {step === 5 && result && (
+        {step === 6 && result && (
           <div className="grid gap-5 lg:grid-cols-[1fr_260px]">
             <iframe src={`/api/files/${result.pdf}#view=FitH&toolbar=0`} className="h-[720px] w-full rounded-xl border border-line" />
             <div className="space-y-3">
@@ -318,14 +311,14 @@ export default function BuildResume() {
           </div>
         )}
 
-        {step < 5 && (
+        {step < 6 && (
           <div className="mt-8 flex justify-between">
             <Button variant="ghost" onClick={() => setStep(step - 1)} disabled={step === 0}>
               <ArrowLeft className="size-4" /> Back
             </Button>
-            {step < 4 ? (
+            {step < 5 ? (
               <Button onClick={() => setStep(step + 1)}>
-                {step === 2 && !items.some((i) => i.kind === "experience") ? "Skip for now" : "Continue"} <ArrowRight className="size-4" />
+                {step === 3 && !items.some((i) => i.kind === "experience") ? "Skip for now" : "Continue"} <ArrowRight className="size-4" />
               </Button>
             ) : (
               <Button onClick={finish} loading={busy === "save"} disabled={!profile.firstName || !education.some((e) => e.school.trim())}>

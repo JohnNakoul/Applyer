@@ -17,7 +17,7 @@ type Req =
   | { action: "save"; bank: ResumeBank };
 
 /** Resume builder for people starting from scratch. */
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export const POST = withUser(async (req) => {
   const b = await body<Req>(req);

@@ -3,7 +3,7 @@ import { withUser } from "@/lib/auth";
 import { createCustomTemplate, deleteCustomTemplate, getCustomTemplate } from "@/lib/resume/customTemplate";
 import { getSettings, saveSettings } from "@/lib/store";
 
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export const GET = withUser(async () => {
   await dynamic();

@@ -52,6 +52,11 @@ export async function chat(
   const cfg = opts.llm ?? (await getSettings()).llm;
   const c = client(cfg);
   const model = cfg.model || PROVIDERS[cfg.provider].defaultModel;
+  // On the website a request can only run so long, so stop retrying in time to return a real error.
+  const started = Date.now();
+  const budget = process.env.VERCEL ? 240_000 : 600_000;
+  // Gemini "thinks" before answering by default, which makes simple extraction slow; keep it light.
+  let lightThinking = cfg.provider === "gemini";
   let lastErr: unknown;
   for (let attempt = 0; attempt < 5; attempt++) {
     try {
@@ -60,6 +65,7 @@ export async function chat(
         messages: messages as never,
         temperature: opts.temperature ?? 0.3,
         ...(opts.json && cfg.provider !== "anthropic" ? { response_format: { type: "json_object" as const } } : {}),
+        ...(lightThinking ? { reasoning_effort: "low" as const } : {}),
       });
       const text = res.choices[0]?.message?.content ?? "";
       if (!text.trim()) throw new Error("Empty response from model");
@@ -67,15 +73,32 @@ export async function chat(
     } catch (e) {
       lastErr = e;
       const status = (e as { status?: number }).status;
+      // A model that doesn't accept the thinking setting: try again without it.
+      if (lightThinking && status === 400 && /reasoning|thinking/i.test(String(e))) {
+        lightThinking = false;
+        continue;
+      }
       // Free tiers rate-limit aggressively: back off and retry on 429/5xx.
       if (status === 429 || (status && status >= 500) || String(e).includes("Empty response")) {
-        await sleep(Math.min(60_000, 4000 * 2 ** attempt));
+        const wait = Math.min(60_000, 4000 * 2 ** attempt);
+        if (Date.now() - started + wait > budget) break;
+        await sleep(wait);
         continue;
       }
       throw e;
     }
   }
   throw lastErr;
+}
+
+/** Turn raw AI provider errors into something a person can act on. */
+export function friendlyAiError(msg: string): string {
+  if (/\b429\b|rate.?limit|quota|RESOURCE_EXHAUSTED/i.test(msg)) return "The AI is busy right now (free-tier rate limit). Wait a minute and try again.";
+  if (/\b(401|403)\b|API key not valid|invalid api key|PERMISSION_DENIED/i.test(msg)) return "The AI key was rejected. Check GEMINI_API_KEY on Vercel (it must be a valid key from Google AI Studio).";
+  if (/No AI API key/i.test(msg)) return "No AI key is set up. Add GEMINI_API_KEY on Vercel and redeploy.";
+  if (/timed? ?out|ETIMEDOUT|aborted/i.test(msg)) return "The AI took too long to answer. Try again.";
+  if (/\b5\d\d\b|overloaded|UNAVAILABLE/i.test(msg)) return "The AI service is having trouble right now. Try again in a minute.";
+  return msg.slice(0, 300);
 }
 
 /** Ask for JSON and parse it robustly (strips code fences / surrounding prose). */

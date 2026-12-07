@@ -24,7 +24,7 @@ const SAMPLE: TailoredResume = {
 const SAMPLE_PROFILE = { firstName: "Alex", lastName: "Morgan", email: "alex@example.com", phone: "+1 555 010 0100", address: { city: "Toronto", region: "ON", country: "Canada" }, links: { linkedin: "linkedin.com/in/alexm", github: "github.com/alexm" } } as Profile;
 
 /** PNG thumbnail of a template, using your own resume when you have one. */
-export const maxDuration = 30;
+export const maxDuration = 120;
 
 export const GET = withUser<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
   await dynamic();

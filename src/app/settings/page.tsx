@@ -299,6 +299,37 @@ export default function SettingsPage() {
             </Button>
           </div>
         </Card>
+
+        <Card title="Account" description="Start over wipes everything you entered and takes you back to setup. You keep the same login.">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              variant="secondary"
+              loading={busy === "reset"}
+              onClick={() =>
+                confirm("Start over? This erases your profile, resume, companies, applications and settings. You stay signed in.") &&
+                run("reset", async () => {
+                  await send("/api/account", "POST", { action: "reset" });
+                  location.href = "/setup";
+                })
+              }
+            >
+              Start over
+            </Button>
+            <Button
+              variant="danger"
+              loading={busy === "delete"}
+              onClick={() =>
+                confirm("Delete your account and all of its data? This can't be undone.") &&
+                run("delete", async () => {
+                  await send("/api/account", "POST", { action: "delete" });
+                  location.href = "/login";
+                })
+              }
+            >
+              Delete account
+            </Button>
+          </div>
+        </Card>
       </div>
     </>
   );

@@ -9,7 +9,7 @@ import { getProfile, getSettings } from "@/lib/store";
 import type { Settings } from "@/lib/types";
 
 /** Try tailoring against a pasted job description without applying. */
-export const maxDuration = 60;
+export const maxDuration = 300;
 
 export const POST = withUser(async (req) => {
   const b = await body<{ title: string; company: string; description: string; tailoring?: Partial<Settings["tailoring"]>; coverLetter?: boolean }>(req);
