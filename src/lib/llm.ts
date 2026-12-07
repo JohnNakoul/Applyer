@@ -51,22 +51,32 @@ export async function chat(
 ): Promise<string> {
   const cfg = opts.llm ?? (await getSettings()).llm;
   const c = client(cfg);
-  const model = cfg.model || PROVIDERS[cfg.provider].defaultModel;
+  const primary = cfg.model || PROVIDERS[cfg.provider].defaultModel;
+  // Gemini's newest model is often overloaded (503 "high demand", or it just hangs). When it is, switch to
+  // these right away instead of waiting; they answer in about a second (measured December 2026).
+  const models = cfg.provider === "gemini" ? [...new Set([primary, "gemini-2.5-flash", "gemini-flash-lite-latest"])] : [primary];
+  // Each attempt gets a short timeout on Gemini so a hung request moves on to the next model.
+  const perAttemptTimeout = cfg.provider === "gemini" ? 75_000 : 120_000;
   // On the website a request can only run so long, so stop retrying in time to return a real error.
   const started = Date.now();
   const budget = process.env.VERCEL ? 240_000 : 600_000;
   // Gemini "thinks" before answering by default, which makes simple extraction slow; keep it light.
   let lightThinking = cfg.provider === "gemini";
   let lastErr: unknown;
-  for (let attempt = 0; attempt < 5; attempt++) {
+  let m = 0;
+  for (let attempt = 0; attempt < 8; attempt++) {
+    const model = models[m % models.length];
     try {
-      const res = await c.chat.completions.create({
-        model,
-        messages: messages as never,
-        temperature: opts.temperature ?? 0.3,
-        ...(opts.json && cfg.provider !== "anthropic" ? { response_format: { type: "json_object" as const } } : {}),
-        ...(lightThinking ? { reasoning_effort: "low" as const } : {}),
-      });
+      const res = await c.chat.completions.create(
+        {
+          model,
+          messages: messages as never,
+          temperature: opts.temperature ?? 0.3,
+          ...(opts.json && cfg.provider !== "anthropic" ? { response_format: { type: "json_object" as const } } : {}),
+          ...(lightThinking ? { reasoning_effort: "low" as const } : {}),
+        },
+        { timeout: Math.max(10_000, Math.min(perAttemptTimeout, budget - (Date.now() - started))) },
+      );
       const text = res.choices[0]?.message?.content ?? "";
       if (!text.trim()) throw new Error("Empty response from model");
       return text;
@@ -74,18 +84,21 @@ export async function chat(
       lastErr = e;
       const status = (e as { status?: number }).status;
       // A model that doesn't accept the thinking setting: try again without it.
-      if (lightThinking && status === 400 && /reasoning|thinking/i.test(String(e))) {
+      if (lightThinking && status === 400) {
         lightThinking = false;
         continue;
       }
-      // Free tiers rate-limit aggressively: back off and retry on 429/5xx.
-      if (status === 429 || (status && status >= 500) || String(e).includes("Empty response")) {
-        const wait = Math.min(60_000, 4000 * 2 ** attempt);
+      if (Date.now() - started > budget - 10_000) break;
+      const timedOut = /timed? ?out|aborted/i.test(String(e));
+      const retryable = timedOut || status === 429 || (status === 404 && models.length > 1) || (!!status && status >= 500) || String(e).includes("Empty response");
+      if (!retryable) throw e;
+      m++;
+      // Tried every model once this round: wait a bit before going around again.
+      if (m % models.length === 0) {
+        const wait = Math.min(30_000, 4000 * 2 ** Math.floor(m / models.length));
         if (Date.now() - started + wait > budget) break;
         await sleep(wait);
-        continue;
       }
-      throw e;
     }
   }
   throw lastErr;
