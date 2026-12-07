@@ -131,10 +131,11 @@ export default function Home() {
         <div className="flex items-center justify-between px-5 pb-1 pt-4">
           <h2 className="text-[15px] font-semibold tracking-tight">Activity</h2>
           <Link href="/applications" className="text-[13px] text-accent hover:underline">
-            Applications
+            See all
           </Link>
         </div>
-        <ul className="min-h-0 flex-1 divide-y divide-line overflow-y-auto px-5 pb-2">
+        {/* No scrollbar: show what fits, fade the edge, full history is on Applications. */}
+        <ul className="min-h-0 flex-1 divide-y divide-line overflow-hidden px-5 pb-2 [mask-image:linear-gradient(to_bottom,black_80%,transparent)]">
           {data.logs.length === 0 && <li className="py-3 text-sm text-muted">Nothing yet. Press Run now to start.</li>}
           {data.logs.map((l, i) => (
             <li key={i} className="flex gap-3 py-2.5 text-[13px]">
