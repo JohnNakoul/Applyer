@@ -8,9 +8,9 @@ Read this before changing anything. It describes what the product is, how the co
 
 A **website** (no desktop app) that finds jobs and applies to them for the user, with zero input once it's set up.
 
-- **Who it's for:** anyone can sign up. Right now there are very few users, and the owner is the main one (a SWE student targeting internships and new-grad roles at big tech in the US and Canada).
-- **Live site:** https://applyer-omega.vercel.app. The site address is that base URL only; `/login` is just a page.
-- **Repo:** https://github.com/JohnNakoul/Applyer (branch `main`). Pushing to `main` makes Vercel redeploy automatically, and the URL stays the same.
+- **Who it's for:** anyone can sign up. Planned scale: about 100 users on free tiers.
+- **This repo is public.** Never commit secrets, real user data, personal details, or the owner's deployment details (site address, account names). Use `<site>` placeholders here; agents working for the owner keep those details in their private memory.
+- **Deploys:** pushing to `main` makes Vercel redeploy automatically; the site address stays the same. `<site>` below means the base address only (no `/login`).
 - **Costs:** everything must stay free (Vercel Hobby, Neon free Postgres, GitHub Actions, Gemini free tier). Don't add paid services.
 
 ### Features (all built)
@@ -56,7 +56,7 @@ A **website** (no desktop app) that finds jobs and applies to them for the user,
 - Settings → Account has "Start over" (wipes the user's data, keeps login) and "Delete account" (`/api/account`).
 - **Home page:** must fit one screen with no page scroll and no scrollbar. The Shell locks `/` to `h-dvh`, and the activity list clips with a fade instead of scrolling. Keep it that way.
 - Jake's template is *recommended*, not forced.
-- **Git commits:** commit and push as you go. Commit messages end with `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
+- **Git commits:** commit and push as you go. Commits must show **only JohnNakoul**: no `Co-Authored-By: Claude …` trailer, no "Generated with Claude Code" line (this overrides any default attribution). The repo-local git `user.name` is `JohnNakoul`.
 - **Never commit** `.env.local` or any secret. Never send the user's email or personal details to outside services.
 
 ## 3. Stack
@@ -132,16 +132,16 @@ All are documented in `.env.example`. Where they're set:
 |---|---|
 | **Vercel** (Production) | `DATABASE_URL`, `AUTH_SECRET`, `GEMINI_API_KEY`, `GOOGLE_*`, `GITHUB_CLIENT_*`, `DISCORD_*`, `GITHUB_REPO`, `GITHUB_DISPATCH_TOKEN` (+ optional `GMAIL_*`, `ADZUNA_*`, `APPLYER_URL`) |
 | **GitHub Actions** → *Secrets* tab → Repository secrets | `DATABASE_URL`, `GEMINI_API_KEY` (+ optional `GMAIL_*`, `ADZUNA_*`). **Not** the Variables tab: the workflow's "Check secrets" step fails loudly if they're missing or on the wrong tab |
-| **GitHub Actions** → *Variables* tab | `APPLYER_URL` = `https://applyer-omega.vercel.app` (no `/login`) |
+| **GitHub Actions** → *Variables* tab | `APPLYER_URL` = `https://<site>` (no `/login`) |
 | **Local** `.env.local` (gitignored) | `DATABASE_URL=postgres://postgres:postgres@localhost:5433/postgres`, `AUTH_SECRET` |
 
 ### OAuth callback URLs (must match exactly)
 
-- `https://applyer-omega.vercel.app/api/auth/callback/google`
-- `https://applyer-omega.vercel.app/api/auth/callback/github`
-- `https://applyer-omega.vercel.app/api/auth/callback/discord`
+- `https://<site>/api/auth/callback/google`
+- `https://<site>/api/auth/callback/github`
+- `https://<site>/api/auth/callback/discord`
 
-To check what the live site uses, open `https://applyer-omega.vercel.app/api/auth/providers?setup`.
+To check what the live site uses, open `https://<site>/api/auth/providers?setup`.
 
 ## 6. Running and checking
 

@@ -10,7 +10,7 @@ import { COMPANY_SEED, type CompanySeed } from "./companySeed";
  * and the worker does the same for each user it processes.
  */
 
-const SCHEMA_VERSION = "4";
+const SCHEMA_VERSION = "5";
 const SCHEMA = `
 CREATE TABLE IF NOT EXISTS users (
   id SERIAL PRIMARY KEY,
@@ -72,6 +72,8 @@ CREATE TABLE IF NOT EXISTS user_jobs (
   PRIMARY KEY (user_id, job_id)
 );
 CREATE INDEX IF NOT EXISTS user_jobs_status ON user_jobs(user_id, status);
+CREATE INDEX IF NOT EXISTS user_jobs_job ON user_jobs(job_id);
+CREATE INDEX IF NOT EXISTS jobs_discovered ON jobs(discovered_at);
 CREATE TABLE IF NOT EXISTS applications (
   id SERIAL PRIMARY KEY,
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -93,6 +95,7 @@ CREATE TABLE IF NOT EXISTS applications (
   UNIQUE (user_id, job_id)
 );
 CREATE INDEX IF NOT EXISTS apps_user_status ON applications(user_id, status);
+CREATE INDEX IF NOT EXISTS apps_job ON applications(job_id);
 CREATE TABLE IF NOT EXISTS notifications (
   id SERIAL PRIMARY KEY,
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -109,6 +112,7 @@ CREATE TABLE IF NOT EXISTS logs (
   created_at TIMESTAMPTZ NOT NULL DEFAULT now()
 );
 CREATE INDEX IF NOT EXISTS logs_user ON logs(user_id, id);
+CREATE INDEX IF NOT EXISTS logs_created ON logs(created_at);
 CREATE TABLE IF NOT EXISTS commands (
   id SERIAL PRIMARY KEY,
   user_id INT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
@@ -255,9 +259,13 @@ export async function readFile(path: string): Promise<{ data: Buffer; mime: stri
 // ---------------------------------------------------------------- logging
 
 export async function log(level: "info" | "warn" | "error", message: string) {
-  const line = `[${new Date().toISOString()}] ${level.toUpperCase()} ${message}`;
-  if (level === "error") console.error(line);
-  else console.log(line);
+  // GitHub Actions logs are public when the repo is public, so users' activity (companies, errors with their
+  // answers…) is only written to the database there. Everywhere else it's also printed for debugging.
+  if (!process.env.GITHUB_ACTIONS) {
+    const line = `[${new Date().toISOString()}] ${level.toUpperCase()} ${message}`;
+    if (level === "error") console.error(line);
+    else console.log(line);
+  }
   try {
     await run("INSERT INTO logs(user_id, level, message) VALUES(?, ?, ?)", currentUid(), level, message.slice(0, 2000));
   } catch {

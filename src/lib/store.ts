@@ -114,7 +114,9 @@ function deepMerge<T>(base: T, over: unknown): T {
  * The browser always runs headless on the server.
  */
 function applyServerOverrides(s: Settings): Settings {
-  if (process.env.GEMINI_API_KEY) s.llm = { provider: "gemini", apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || "gemini-flash-latest", managed: true };
+  // Your own key (Settings → AI, or setup) always wins. Without one, the site's shared key is used if there is one.
+  const ownKey = !!s.llm.apiKey && !s.llm.managed;
+  if (!ownKey && process.env.GEMINI_API_KEY) s.llm = { provider: "gemini", apiKey: process.env.GEMINI_API_KEY, model: process.env.GEMINI_MODEL || "gemini-flash-latest", managed: true };
   if (process.env.ADZUNA_APP_ID && process.env.ADZUNA_APP_KEY) s.search.adzuna = { appId: process.env.ADZUNA_APP_ID, appKey: process.env.ADZUNA_APP_KEY, managed: true };
   if (!process.env.APPLYER_SHOW_BROWSER) s.apply.headless = true;
   return s;
@@ -149,7 +151,7 @@ export const saveBank = (b: ResumeBank) => kvSet("bank", b);
 export function redactSettings(s: Settings): Settings {
   return {
     ...s,
-    llm: { ...s.llm, apiKey: s.llm.managed ? "" : s.llm.apiKey ? "••••" + s.llm.apiKey.slice(-4) : "" },
+    llm: { ...s.llm, apiKey: s.llm.managed ? "" : s.llm.apiKey ? "••••" + s.llm.apiKey.slice(-4) : "", sharedAvailable: !!process.env.GEMINI_API_KEY },
     search: { ...s.search, adzuna: { ...s.search.adzuna, appKey: s.search.adzuna.appKey ? "••••••••" : "" } },
     notifications: { ...s.notifications, gmailAppPassword: s.notifications.gmailAppPassword ? "••••••••" : "" },
   };

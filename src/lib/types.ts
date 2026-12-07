@@ -110,7 +110,16 @@ export type Settings = {
   /** First-launch setup finished. */
   setupDone: boolean;
   career: { onboarded: boolean; major: string; customMajor?: string; tracks: string[] };
-  llm: { provider: LlmProvider; apiKey: string; model: string; baseURL?: string; /** Set by the server (shared key). */ managed?: boolean };
+  llm: {
+    provider: LlmProvider;
+    apiKey: string;
+    model: string;
+    baseURL?: string;
+    /** Set by the server: this account is using the site's shared key (it has no key of its own). */
+    managed?: boolean;
+    /** Set by the server: the site has a shared key to fall back on. */
+    sharedAvailable?: boolean;
+  };
   search: {
     roleKeywords: string[];
     excludeKeywords: string[];

@@ -36,9 +36,9 @@ function Row({ title, sub, children, extra }: { title: string; sub: React.ReactN
 }
 
 export default function NeedsYou() {
-  const { data, reload } = useApi<Row[]>("/api/applications?status=needs_you", { poll: 6000 });
+  const { data, reload } = useApi<Row[]>("/api/applications?status=needs_you", { poll: 15000 });
   const { data: companies, reload: reloadCompanies } = useApi<Company[]>("/api/companies");
-  const { data: notes, reload: reloadNotes } = useApi<Notification[]>("/api/notifications", { poll: 10000 });
+  const { data: notes, reload: reloadNotes } = useApi<Notification[]>("/api/notifications", { poll: 20000 });
   const [busy, setBusy] = useState<string | null>(null);
 
   const act = async (id: number, action: string, msg: string) => {

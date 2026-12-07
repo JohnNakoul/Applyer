@@ -23,7 +23,8 @@ const IDLE_MINUTES = Number(process.env.WORKER_IDLE_MINUTES || 3);
   console.log(`Worker run finished after ${Math.round((Date.now() - start) / 60_000)} min.`);
   process.exit(0);
 })().catch(async (e) => {
-  console.error(e);
+  // Only the first line: these logs are public on a public repo, and details can contain user data.
+  console.error(`Worker crashed: ${String(e instanceof Error ? e.message : e).split("\n")[0].slice(0, 200)}`);
   await closeBrowsers();
   process.exit(1);
 });

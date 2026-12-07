@@ -2,7 +2,21 @@
 
 import { useCallback, useEffect, useState } from "react";
 
-/** Fetch JSON from an API route, with optional polling. */
+// Components that ask for the same URL at the same moment (e.g. the sidebar and the home page both
+// polling /api/status) share one request instead of hitting the server twice.
+const inflight = new Map<string, { at: number; p: Promise<Response> }>();
+function sharedFetch(url: string): Promise<Response> {
+  const hit = inflight.get(url);
+  if (hit && Date.now() - hit.at < 1500) return hit.p.then((r) => r.clone());
+  const p = fetch(url, { cache: "no-store" });
+  inflight.set(url, { at: Date.now(), p });
+  return p.then((r) => r.clone());
+}
+
+/**
+ * Fetch JSON from an API route, with optional polling. Polling pauses while the tab is hidden
+ * (saves database time on the free plan) and refreshes right away when you come back.
+ */
 export function useApi<T>(url: string | null, opts: { poll?: number } = {}) {
   const [data, setData] = useState<T | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -11,7 +25,7 @@ export function useApi<T>(url: string | null, opts: { poll?: number } = {}) {
   const reload = useCallback(async () => {
     if (!url) return;
     try {
-      const r = await fetch(url, { cache: "no-store" });
+      const r = await sharedFetch(url);
       if (r.status === 401 && typeof window !== "undefined" && !location.pathname.startsWith("/login")) {
         location.href = "/login";
         return;
@@ -29,10 +43,13 @@ export function useApi<T>(url: string | null, opts: { poll?: number } = {}) {
 
   useEffect(() => {
     const first = setTimeout(reload, 0);
-    const t = opts.poll ? setInterval(reload, opts.poll) : undefined;
+    const t = opts.poll ? setInterval(() => document.visibilityState === "visible" && reload(), opts.poll) : undefined;
+    const onShow = () => opts.poll && document.visibilityState === "visible" && reload();
+    document.addEventListener("visibilitychange", onShow);
     return () => {
       clearTimeout(first);
       if (t) clearInterval(t);
+      document.removeEventListener("visibilitychange", onShow);
     };
   }, [opts.poll, reload]);
 

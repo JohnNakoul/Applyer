@@ -34,7 +34,7 @@ export default function Applications() {
   const [status, setStatus] = useState("all");
   const [q, setQ] = useState("");
   const [openId, setOpenId] = useState<number | null>(null);
-  const { data, reload } = useApi<Row[]>(`/api/applications?status=${status}`, { poll: 8000 });
+  const { data, reload } = useApi<Row[]>(`/api/applications?status=${status}`, { poll: 15000 });
   const rows = useMemo(() => (data || []).filter((r) => `${r.company_name} ${r.title}`.toLowerCase().includes(q.toLowerCase())), [data, q]);
 
   return (
@@ -97,7 +97,7 @@ export default function Applications() {
 }
 
 function Detail({ id, onClose, onChange }: { id: number; onClose: () => void; onChange: () => void }) {
-  const { data: d, reload } = useApi<Detail>(`/api/applications/${id}`, { poll: 6000 });
+  const { data: d, reload } = useApi<Detail>(`/api/applications/${id}`, { poll: 10000 });
   const [busy, setBusy] = useState<string | null>(null);
   const act = async (action: string, msg: string) => {
     setBusy(action);

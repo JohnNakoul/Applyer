@@ -16,6 +16,12 @@ jobs:
   run:
     runs-on: ubuntu-latest
     timeout-minutes: 50
+    # With many users, run several workers side by side; each serves the users whose id % shards = shard.
+    # Set the repository variable WORKER_SHARDS to e.g. [0,1,2,3] for 4 workers (default: one worker).
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(vars.WORKER_SHARDS || '[0]') }}
     steps:
       - name: Check secrets
         env:
@@ -65,3 +71,5 @@ jobs:
           ADZUNA_APP_ID: ${{ secrets.ADZUNA_APP_ID }}
           ADZUNA_APP_KEY: ${{ secrets.ADZUNA_APP_KEY }}
           APPLYER_URL: ${{ vars.APPLYER_URL }}
+          WORKER_SHARD: ${{ matrix.shard }}
+          WORKER_SHARDS_LIST: ${{ vars.WORKER_SHARDS || '[0]' }}
