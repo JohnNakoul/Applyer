@@ -16,12 +16,34 @@ export async function renderBrowser(): Promise<Browser> {
   if (serverless()) {
     const chromium = (await import("@sparticuz/chromium")).default;
     const { chromium: pw } = await import("playwright-core");
-    g.__renderBrowser = (await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true })) as unknown as Browser;
+    const b = (await pw.launch({ args: chromium.args, executablePath: await chromium.executablePath(), headless: true })) as unknown as Browser;
+    // Serverless Chromium runs as a single process, and in that mode a second browser context hangs or crashes.
+    // browser.newPage() makes a new context every time, so hand out pages from one shared context instead.
+    const ctx = await b.newContext();
+    g.__renderBrowser = new Proxy(b, {
+      get(target, key) {
+        if (key === "newPage")
+          return async (opts?: { viewport?: { width: number; height: number } | null }) => {
+            const page = await ctx.newPage();
+            if (opts?.viewport) await page.setViewportSize(opts.viewport);
+            return page;
+          };
+        const v = Reflect.get(target, key);
+        return typeof v === "function" ? v.bind(target) : v;
+      },
+    });
   } else {
     const { chromium } = await import("playwright");
     g.__renderBrowser = await chromium.launch({ headless: true });
   }
   return g.__renderBrowser;
+}
+
+/** Throw away the render browser (after a hang or crash) so the next call starts a fresh one. */
+export async function resetRenderBrowser() {
+  const b = g.__renderBrowser;
+  g.__renderBrowser = undefined;
+  await b?.close().catch(() => {});
 }
 
 export async function applyContext(headless: boolean): Promise<BrowserContext> {

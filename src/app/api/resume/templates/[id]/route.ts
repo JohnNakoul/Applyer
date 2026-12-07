@@ -1,6 +1,6 @@
 import { bad, dynamic } from "@/lib/api";
 import { withUser } from "@/lib/auth";
-import { renderBrowser } from "@/lib/browser";
+import { renderBrowser, resetRenderBrowser } from "@/lib/browser";
 import { withFonts } from "@/lib/resume/fonts";
 import { mainResume } from "@/lib/resume/tailor";
 import { getCustomTemplate } from "@/lib/resume/customTemplate";
@@ -24,7 +24,7 @@ const SAMPLE: TailoredResume = {
 const SAMPLE_PROFILE = { firstName: "Alex", lastName: "Morgan", email: "alex@example.com", phone: "+1 555 010 0100", address: { city: "Toronto", region: "ON", country: "Canada" }, links: { linkedin: "linkedin.com/in/alexm", github: "github.com/alexm" } } as Profile;
 
 /** PNG thumbnail of a template, using your own resume when you have one. */
-export const maxDuration = 120;
+export const maxDuration = 60;
 
 export const GET = withUser<{ params: Promise<{ id: string }> }>(async (req, { params }) => {
   await dynamic();
@@ -38,12 +38,16 @@ export const GET = withUser<{ params: Promise<{ id: string }> }>(async (req, { p
   const bank = await getBank();
   const mine = bank.items.length > 0;
   const html = renderTemplate({ id, accent: /^#[0-9a-f]{6}$/i.test(accent) ? accent : "#2b59c3", customHtml: custom?.html }, mine ? mainResume(bank, s.tailoring) : SAMPLE, mine ? await getProfile() : SAMPLE_PROFILE);
-  const page = await (await renderBrowser()).newPage({ viewport: { width: 816, height: 1056 }, deviceScaleFactor: 1 });
+  const page = await (await renderBrowser()).newPage({ viewport: { width: 816, height: 1056 } });
   try {
-    await page.setContent(withFonts(`<div style="padding:48px 52px">${html}</div>`));
-    const png = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: 816, height: 1056 } });
-    return new Response(new Uint8Array(png), { headers: { "content-type": "image/png", "cache-control": "no-store" } });
+    await page.setContent(withFonts(`<div style="padding:48px 52px">${html}</div>`), { timeout: 30_000 });
+    const png = await page.screenshot({ type: "png", clip: { x: 0, y: 0, width: 816, height: 1056 }, timeout: 30_000 });
+    // Thumbnails only change when your resume or template does; let the browser reuse them for a few minutes.
+    return new Response(new Uint8Array(png), { headers: { "content-type": "image/png", "cache-control": "private, max-age=300" } });
+  } catch (e) {
+    await resetRenderBrowser();
+    return bad(`Couldn't draw the preview: ${e instanceof Error ? e.message.slice(0, 150) : e}`, 500);
   } finally {
-    await page.close();
+    await page.close().catch(() => {});
   }
 });
